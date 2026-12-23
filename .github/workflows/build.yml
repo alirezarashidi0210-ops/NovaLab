@@ -1,0 +1,55 @@
+name: Build NovaLab test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout NovaLab
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "cmake;3.31.6" "ndk;29.0.13113456"
+          yes | sdkmanager --licenses
+
+      - name: Get official llama.cpp Android sample
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git upstream-llama
+
+      - name: Configure NovaLab package and target ABI
+        working-directory: upstream-llama/examples/llama.android
+        run: |
+          sed -i 's/applicationId = "com.example.llama.aichat"/applicationId = "com.nova.lab"/' app/build.gradle.kts
+          sed -i 's/listOf("arm64-v8a", "x86_64")/listOf("arm64-v8a")/' lib/build.gradle.kts
+          sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">NovaLab</string>#' app/src/main/res/values/strings.xml
+          chmod +x gradlew
+
+      - name: Build debug APK
+        working-directory: upstream-llama/examples/llama.android
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NovaLab-debug-apk
+          path: upstream-llama/examples/llama.android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

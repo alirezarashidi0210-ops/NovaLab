@@ -32,9 +32,16 @@ public class GlassStatusService extends Service {
     private BroadcastReceiver receiver;
     private int batteryLevel = 100;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean chargingGreen = false;
     private final Runnable showStatusBar = new Runnable() {
         @Override public void run() {
             if (statusBar != null) statusBar.setVisibility(View.VISIBLE);
+        }
+    };
+    private final Runnable enableChargingGreen = new Runnable() {
+        @Override public void run() {
+            chargingGreen = true;
+            if (statusBar != null) statusBar.invalidate();
         }
     };
 
@@ -65,8 +72,17 @@ public class GlassStatusService extends Service {
                 if (Intent.ACTION_BATTERY_CHANGED.equals(action)) readBattery(intent);
                 if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
                     handler.removeCallbacks(showStatusBar);
+        handler.removeCallbacks(enableChargingGreen);
+                    handler.removeCallbacks(enableChargingGreen);
+                    chargingGreen = false;
                     if (statusBar != null) statusBar.setVisibility(View.GONE);
                     handler.postDelayed(showStatusBar, 5000);
+                    handler.postDelayed(enableChargingGreen, 5000);
+                }
+                if (Intent.ACTION_POWER_DISCONNECTED.equals(action)) {
+                    handler.removeCallbacks(enableChargingGreen);
+                    chargingGreen = false;
+                    if (statusBar != null) statusBar.invalidate();
                 }
                 if (statusBar != null) statusBar.invalidate();
             }
@@ -74,6 +90,7 @@ public class GlassStatusService extends Service {
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_BATTERY_CHANGED);
         filter.addAction(Intent.ACTION_POWER_CONNECTED);
+        filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
         filter.addAction(Intent.ACTION_TIME_TICK);
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(ACTION_SETTINGS);
@@ -123,7 +140,7 @@ public class GlassStatusService extends Service {
             paint.setStrokeJoin(Paint.Join.ROUND);
         }
         private void stroke(float width) {
-            paint.setColor(Color.WHITE);
+            paint.setColor(iconColor);
             paint.setAlpha(255);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(d(width));
@@ -212,34 +229,38 @@ public class GlassStatusService extends Service {
             canvas.drawPath(wifiBase, paint);
             canvas.restore();
 
-            // Rounded iOS-style battery body, live charge fill, and distinct terminal.
+            // Refined iOS 27-inspired battery: compact rounded frame, inset level, and terminal.
             float bx = getWidth() - d(40);
-            float by = d(7f);
-            float bw = d(21f);
-            float bh = d(12f);
+            float by = d(7.25f);
+            float bw = d(21.5f);
+            float bh = d(11.5f);
+            float radius = d(3.1f);
             RectF body = new RectF(bx, by, bx + bw, by + bh);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
             fill();
-            paint.setAlpha(72);
-            canvas.drawRoundRect(body, d(4.2f), d(4.2f), paint);
+            paint.setAlpha(48);
+            canvas.drawRoundRect(body, radius, radius, paint);
             paint.setAlpha(255);
+
             canvas.save();
             Path clip = new Path();
-            RectF inner = new RectF(bx + d(1.1f), by + d(1.1f),
-                bx + bw - d(1.1f), by + bh - d(1.1f));
-            clip.addRoundRect(inner, d(3.2f), d(3.2f), Path.Direction.CW);
+            RectF inner = new RectF(bx + d(1.2f), by + d(1.2f),
+                bx + bw - d(1.2f), by + bh - d(1.2f));
+            clip.addRoundRect(inner, d(2.1f), d(2.1f), Path.Direction.CW);
             canvas.clipPath(clip);
-            float fillRight = bx + d(1.1f)
-                + (bw - d(2.2f)) * batteryLevel / 100f;
-            canvas.drawRect(bx + d(1.1f), by + d(1.1f),
-                fillRight, by + bh - d(1.1f), paint);
+            paint.setColor(chargingGreen ? Color.rgb(52, 199, 89) : iconColor);
+            float fillLeft = bx + d(1.2f);
+            float fillRight = fillLeft + (bw - d(2.4f)) * batteryLevel / 100f;
+            canvas.drawRect(fillLeft, by + d(1.2f), fillRight,
+                by + bh - d(1.2f), paint);
             canvas.restore();
-            stroke(1.1f);
-            canvas.drawRoundRect(body, d(4.2f), d(4.2f), paint);
+
+            stroke(1.15f);
+            canvas.drawRoundRect(body, radius, radius, paint);
             fill();
-            RectF cap = new RectF(bx + bw + d(1f), by + d(3.2f),
-                bx + bw + d(3.2f), by + d(8.8f));
-            canvas.drawRoundRect(cap, d(1.1f), d(1.1f), paint);
+            RectF cap = new RectF(bx + bw + d(1f), by + d(3.35f),
+                bx + bw + d(3.1f), by + d(8.15f));
+            canvas.drawRoundRect(cap, d(0.9f), d(0.9f), paint);
             canvas.restore();
         }
     }

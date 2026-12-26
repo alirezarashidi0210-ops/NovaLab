@@ -356,7 +356,7 @@ public class GlassStatusService extends Service {
                 paint.setTextAlign(Paint.Align.CENTER);
                 paint.setAlpha(255);
                 canvas.drawText(String.valueOf(batteryLevel),
-                    bx + bw / 2f, by + bh * 0.72f, paint);
+                    bx + bw / 2f, by + bh / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
             }
 
             // Separate rounded terminal, intentionally gray rather than white.

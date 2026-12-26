@@ -229,40 +229,50 @@ public class GlassStatusService extends Service {
             canvas.drawCircle(wifiCx, wifiCy + d(9.2f), d(1.35f), paint);
             canvas.restore();
 
-            // iOS 27 battery: the charge fill meets the inner left wall with no dark seam.
+            // Minimal iOS 27-style battery glyph based on the approved reference:
+            // solid graphite body, a flush white charge block, and a muted terminal.
             float bx = getWidth() - d(40);
             float by = d(7.25f);
             float bw = d(21.5f);
             float bh = d(11.5f);
             float radius = d(3.1f);
-            float outlineWidth = 1.15f;
-            RectF body = new RectF(bx, by, bx + bw, by + bh);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
 
-            // Subtle translucent interior, then the charge is clipped to the exact inner cavity.
-            fill();
-            paint.setAlpha(48);
-            canvas.drawRoundRect(body, radius, radius, paint);
-            paint.setAlpha(255);
+            boolean darkUi = nightMode == Configuration.UI_MODE_NIGHT_YES;
+            int bodyColor = darkUi
+                ? Color.rgb(48, 48, 51) : Color.rgb(176, 176, 181);
+            int terminalColor = darkUi
+                ? Color.rgb(76, 76, 80) : Color.rgb(145, 145, 150);
+            int chargeColor = chargingGreen
+                ? Color.rgb(52, 199, 89) : iconColor;
 
-            // Draw the shell before the fill so the fill can run underneath its inner edge.
-            stroke(outlineWidth);
-            canvas.drawRoundRect(body, radius, radius, paint);
-
-            float wall = outlineWidth / 2f;
-            RectF inner = new RectF(bx + wall, by + wall,
-                bx + bw - wall, by + bh - wall);
-            Path clip = new Path();
-            clip.addRoundRect(inner, radius - wall, radius - wall, Path.Direction.CW);
-            canvas.save();
-            canvas.clipPath(clip);
+            // One solid rounded body; deliberately no outline or inner border.
             paint.setStyle(Paint.Style.FILL);
             paint.setAlpha(255);
-            paint.setColor(chargingGreen ? Color.rgb(52, 199, 89) : iconColor);
-            float fillLeft = inner.left - d(0.8f); // overlap the outline; clipping leaves no gap.
-            float fillRight = inner.left
-                + (inner.width() * batteryLevel / 100f);
-            canvas.drawRect(fillLeft, inner.top, fillRight, inner.bottom, paint);
+            paint.setColor(bodyColor);
+            RectF body = new RectF(bx, by, bx + bw, by + bh);
+            canvas.drawRoundRect(body, radius, radius, paint);
+
+            // Charge block has rounded left corners and a perfectly straight vertical end.
+            float chargeWidth = Math.max(d(1.8f), (bw - d(0.6f)) * batteryLevel / 100f);
+            float dividerX = Math.min(bx + bw - d(2.0f), bx + chargeWidth);
+            float leftRadius = radius;
+            Path charge = new Path();
+            charge.moveTo(dividerX, by);
+            charge.lineTo(bx + leftRadius, by);
+            charge.quadTo(bx, by, bx, by + leftRadius);
+            charge.lineTo(bx, by + bh - leftRadius);
+            charge.quadTo(bx, by + bh, bx + leftRadius, by + bh);
+            charge.lineTo(dividerX, by + bh);
+            charge.close();
+            paint.setColor(chargeColor);
+            canvas.drawPath(charge, paint);
+
+            // Separate rounded terminal, intentionally gray rather than white.
+            paint.setColor(terminalColor);
+            RectF cap = new RectF(bx + bw + d(1.0f), by + d(3.35f),
+                bx + bw + d(3.1f), by + d(8.15f));
+            canvas.drawRoundRect(cap, d(1.05f), d(1.05f), paint);
             canvas.restore();
 
             // Repaint only the outer contour; do not draw an inner inset line.

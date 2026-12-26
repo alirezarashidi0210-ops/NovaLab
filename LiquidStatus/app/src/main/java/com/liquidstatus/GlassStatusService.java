@@ -323,6 +323,7 @@ public class GlassStatusService extends Service {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(showStatusBar);
+        stopSignalUpdates();
         if (receiver != null) {
             try { unregisterReceiver(receiver); } catch (Exception ignored) {}
         }

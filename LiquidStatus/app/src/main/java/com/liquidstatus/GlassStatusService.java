@@ -135,36 +135,47 @@ public class GlassStatusService extends Service {
             canvas.drawText(timeFormat.format(new Date()), timeX, baseline, paint);
             canvas.restore();
 
-            float signalRight = getWidth() - d(86);
+            // iOS 27-style cellular indicator: four compact, fully rounded bars.
+            float signalRight = getWidth() - d(87);
             float iconBase = d(20);
             beginElement(canvas, "signal", signalRight + d(7), iconBase - d(7));
             fill();
-            float[] heights = {5f, 8f, 11f, 14f};
+            float[] heights = {5.5f, 8.5f, 11.5f, 14.5f};
             for (int i = 0; i < heights.length; i++) {
-                float left = signalRight + d(i * 4.5f);
+                float left = signalRight + d(i * 4.1f);
                 float top = iconBase - d(heights[i]);
-                canvas.drawRoundRect(left, top, left + d(3.2f), iconBase,
-                    d(2f), d(2f), paint);
+                canvas.drawRoundRect(left, top, left + d(3.0f), iconBase,
+                    d(1.5f), d(1.5f), paint);
             }
             canvas.restore();
 
+            // iOS 27-style Wi-Fi fan with softer, rounded arc terminals.
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
-            stroke(2.6f);
-            RectF arc = new RectF(wifiCx - d(9f), wifiCy - d(6f),
-                wifiCx + d(9f), wifiCy + d(12f));
-            canvas.drawArc(arc, 225f, 90f, false, paint);
-            arc.set(wifiCx - d(6f), wifiCy - d(3.5f),
-                wifiCx + d(6f), wifiCy + d(8.5f));
-            canvas.drawArc(arc, 225f, 90f, false, paint);
-            arc.set(wifiCx - d(3f), wifiCy - d(1f),
-                wifiCx + d(3f), wifiCy + d(5f));
-            canvas.drawArc(arc, 225f, 90f, false, paint);
+            stroke(2.25f);
+            Path wifiPath = new Path();
+            wifiPath.moveTo(wifiCx - d(8.5f), wifiCy - d(1.5f));
+            wifiPath.cubicTo(wifiCx - d(4.2f), wifiCy - d(6.0f),
+                wifiCx + d(4.2f), wifiCy - d(6.0f),
+                wifiCx + d(8.5f), wifiCy - d(1.5f));
+            canvas.drawPath(wifiPath, paint);
+            wifiPath.reset();
+            wifiPath.moveTo(wifiCx - d(5.5f), wifiCy + d(1.7f));
+            wifiPath.cubicTo(wifiCx - d(2.8f), wifiCy - d(1.1f),
+                wifiCx + d(2.8f), wifiCy - d(1.1f),
+                wifiCx + d(5.5f), wifiCy + d(1.7f));
+            canvas.drawPath(wifiPath, paint);
+            wifiPath.reset();
+            wifiPath.moveTo(wifiCx - d(2.4f), wifiCy + d(4.7f));
+            wifiPath.quadTo(wifiCx, wifiCy + d(2.5f),
+                wifiCx + d(2.4f), wifiCy + d(4.7f));
+            canvas.drawPath(wifiPath, paint);
             fill();
-            canvas.drawCircle(wifiCx, wifiCy + d(6.2f), d(1.7f), paint);
+            canvas.drawCircle(wifiCx, wifiCy + d(6.7f), d(1.35f), paint);
             canvas.restore();
 
+            // Rounded iOS-style battery body, live charge fill, and distinct terminal.
             float bx = getWidth() - d(40);
             float by = d(7f);
             float bw = d(21f);
@@ -172,18 +183,26 @@ public class GlassStatusService extends Service {
             RectF body = new RectF(bx, by, bx + bw, by + bh);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
             fill();
-            paint.setAlpha(75);
-            canvas.drawRoundRect(body, d(6f), d(6f), paint);
+            paint.setAlpha(72);
+            canvas.drawRoundRect(body, d(4.2f), d(4.2f), paint);
             paint.setAlpha(255);
             canvas.save();
             Path clip = new Path();
-            clip.addRoundRect(body, d(6f), d(6f), Path.Direction.CW);
+            RectF inner = new RectF(bx + d(1.1f), by + d(1.1f),
+                bx + bw - d(1.1f), by + bh - d(1.1f));
+            clip.addRoundRect(inner, d(3.2f), d(3.2f), Path.Direction.CW);
             canvas.clipPath(clip);
-            canvas.drawRect(bx, by, bx + bw * batteryLevel / 100f, by + bh, paint);
+            float fillRight = bx + d(1.1f)
+                + (bw - d(2.2f)) * batteryLevel / 100f;
+            canvas.drawRect(bx + d(1.1f), by + d(1.1f),
+                fillRight, by + bh - d(1.1f), paint);
             canvas.restore();
-            RectF cap = new RectF(bx + bw + d(1f), by + d(3.5f),
-                bx + bw + d(3f), by + d(8.5f));
-            canvas.drawRoundRect(cap, d(1f), d(1f), paint);
+            stroke(1.1f);
+            canvas.drawRoundRect(body, d(4.2f), d(4.2f), paint);
+            fill();
+            RectF cap = new RectF(bx + bw + d(1f), by + d(3.2f),
+                bx + bw + d(3.2f), by + d(8.8f));
+            canvas.drawRoundRect(cap, d(1.1f), d(1.1f), paint);
             canvas.restore();
         }
     }

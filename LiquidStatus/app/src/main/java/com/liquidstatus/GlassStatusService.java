@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -84,6 +85,7 @@ public class GlassStatusService extends Service {
     private class StatusBarView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
+        private int iconColor = Color.WHITE;
         private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("h:mm", Locale.US);
 
@@ -99,7 +101,7 @@ public class GlassStatusService extends Service {
             return getSharedPreferences(PREFS, MODE_PRIVATE).getInt(key, fallback);
         }
         private void fill() {
-            paint.setColor(Color.WHITE);
+            paint.setColor(iconColor);
             paint.setAlpha(255);
             paint.setStyle(Paint.Style.FILL);
             paint.setStrokeCap(Paint.Cap.ROUND);
@@ -125,6 +127,11 @@ public class GlassStatusService extends Service {
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
+            // Follow Android's light/dark appearance: dark glyphs on light UI, white glyphs on dark UI.
+            int nightMode = getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK;
+            iconColor = (nightMode == Configuration.UI_MODE_NIGHT_YES)
+                ? Color.WHITE : Color.BLACK;
             float baseline = d(20);
             float timeX = d(16);
             beginElement(canvas, "time", timeX, baseline);

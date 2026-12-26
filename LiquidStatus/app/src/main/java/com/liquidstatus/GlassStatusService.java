@@ -14,6 +14,8 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.IBinder;
 import android.view.Gravity;
 import android.view.View;
@@ -29,6 +31,12 @@ public class GlassStatusService extends Service {
     private StatusBarView statusBar;
     private BroadcastReceiver receiver;
     private int batteryLevel = 100;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable showStatusBar = new Runnable() {
+        @Override public void run() {
+            if (statusBar != null) statusBar.setVisibility(View.VISIBLE);
+        }
+    };
 
     @Override public void onCreate() {
         super.onCreate();
@@ -53,12 +61,19 @@ public class GlassStatusService extends Service {
     private void registerUpdates() {
         receiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
-                if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) readBattery(intent);
+                String action = intent.getAction();
+                if (Intent.ACTION_BATTERY_CHANGED.equals(action)) readBattery(intent);
+                if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
+                    handler.removeCallbacks(showStatusBar);
+                    if (statusBar != null) statusBar.setVisibility(View.GONE);
+                    handler.postDelayed(showStatusBar, 5000);
+                }
                 if (statusBar != null) statusBar.invalidate();
             }
         };
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+        filter.addAction(Intent.ACTION_POWER_CONNECTED);
         filter.addAction(Intent.ACTION_TIME_TICK);
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(ACTION_SETTINGS);
@@ -230,6 +245,7 @@ public class GlassStatusService extends Service {
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(showStatusBar);
         if (receiver != null) {
             try { unregisterReceiver(receiver); } catch (Exception ignored) {}
         }

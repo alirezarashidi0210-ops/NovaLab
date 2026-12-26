@@ -190,47 +190,43 @@ public class GlassStatusService extends Service {
                 float left = signalRight + d(i * (barWidth + barGap));
                 float top = iconBase - d(heights[i]);
                 RectF bar = new RectF(left, top, left + d(barWidth), iconBase);
-                canvas.drawRoundRect(bar, d(1.5f), d(1.5f), paint);
+                canvas.drawRoundRect(bar, d(2.05f), d(2.05f), paint);
             }
             canvas.restore();
 
-            // iOS 27 reference Wi-Fi: two broad smooth arches with rounded ends and a compact rounded base.
+            // Wi-Fi: three evenly spaced arches with rounded ends and a separate round dot.
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
-            stroke(3.2f);
+            stroke(2.8f);
             Path wifiPath = new Path();
-            wifiPath.moveTo(wifiCx - d(10.0f), wifiCy - d(1.0f));
-            wifiPath.cubicTo(wifiCx - d(5.3f), wifiCy - d(7.0f),
-                wifiCx + d(5.3f), wifiCy - d(7.0f),
-                wifiCx + d(10.0f), wifiCy - d(1.0f));
-            canvas.drawPath(wifiPath, paint);
-            wifiPath.reset();
-            wifiPath.moveTo(wifiCx - d(6.0f), wifiCy + d(2.2f));
-            wifiPath.cubicTo(wifiCx - d(3.2f), wifiCy - d(1.8f),
-                wifiCx + d(3.2f), wifiCy - d(1.8f),
-                wifiCx + d(6.0f), wifiCy + d(2.2f));
+
+            // Outer layer
+            wifiPath.moveTo(wifiCx - d(10.0f), wifiCy - d(0.2f));
+            wifiPath.cubicTo(wifiCx - d(5.5f), wifiCy - d(5.8f),
+                wifiCx + d(5.5f), wifiCy - d(5.8f),
+                wifiCx + d(10.0f), wifiCy - d(0.2f));
             canvas.drawPath(wifiPath, paint);
 
+            // Middle layer: same vertical interval as the outer-to-inner spacing.
+            wifiPath.reset();
+            wifiPath.moveTo(wifiCx - d(6.8f), wifiCy + d(3.0f));
+            wifiPath.cubicTo(wifiCx - d(3.8f), wifiCy - d(0.5f),
+                wifiCx + d(3.8f), wifiCy - d(0.5f),
+                wifiCx + d(6.8f), wifiCy + d(3.0f));
+            canvas.drawPath(wifiPath, paint);
+
+            // Inner layer
+            wifiPath.reset();
+            wifiPath.moveTo(wifiCx - d(3.5f), wifiCy + d(6.2f));
+            wifiPath.cubicTo(wifiCx - d(1.9f), wifiCy + d(4.3f),
+                wifiCx + d(1.9f), wifiCy + d(4.3f),
+                wifiCx + d(3.5f), wifiCy + d(6.2f));
+            canvas.drawPath(wifiPath, paint);
+
+            // The dot is independent of the arches and centered beneath the innermost layer.
             fill();
-            Path wifiBase = new Path();
-            wifiBase.moveTo(wifiCx - d(2.8f), wifiCy + d(4.0f));
-            wifiBase.cubicTo(wifiCx - d(2.8f), wifiCy + d(2.0f),
-                wifiCx - d(1.2f), wifiCy + d(1.2f),
-                wifiCx, wifiCy + d(1.2f));
-            wifiBase.cubicTo(wifiCx + d(1.2f), wifiCy + d(1.2f),
-                wifiCx + d(2.8f), wifiCy + d(2.0f),
-                wifiCx + d(2.8f), wifiCy + d(4.0f));
-            wifiBase.quadTo(wifiCx + d(2.8f), wifiCy + d(5.0f),
-                wifiCx + d(2.0f), wifiCy + d(5.8f));
-            wifiBase.lineTo(wifiCx + d(0.8f), wifiCy + d(7.1f));
-            wifiBase.quadTo(wifiCx, wifiCy + d(7.8f),
-                wifiCx - d(0.8f), wifiCy + d(7.1f));
-            wifiBase.lineTo(wifiCx - d(2.0f), wifiCy + d(5.8f));
-            wifiBase.quadTo(wifiCx - d(2.8f), wifiCy + d(5.0f),
-                wifiCx - d(2.8f), wifiCy + d(4.0f));
-            wifiBase.close();
-            canvas.drawPath(wifiBase, paint);
+            canvas.drawCircle(wifiCx, wifiCy + d(9.2f), d(1.35f), paint);
             canvas.restore();
 
             // iOS 27 battery: the charge fill meets the inner left wall with no dark seam.

@@ -21,7 +21,6 @@ import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
 import android.bluetooth.BluetoothAdapter;
 import android.content.pm.PackageManager;
-
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -40,58 +39,75 @@ public class GlassStatusService extends Service {
         updateInfo();
     }
 
-    private void createBar() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(15), 0, dp(15), 0);
-
-        GradientDrawable glass = new GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            new int[]{0xD92C3446, 0xC91A2233, 0xD92C3446});
-        glass.setCornerRadius(dp(24));
-        glass.setStroke(dp(1), 0x66FFFFFF);
-        row.setBackground(glass);
-        row.setElevation(dp(8));
-
-        clock = makeText(0xFFFFFFFF, 13, true);
-        network = makeText(0xFFE8EDF8, 11, false);
-        bluetooth = makeText(0xFFE8EDF8, 13, false);
-        battery = makeText(0xFFFFFFFF, 12, true);
-
-        row.addView(clock, new LinearLayout.LayoutParams(0, -1, 1));
-        row.addView(network);
-        TextView gap = makeText(Color.TRANSPARENT, 4, false);
-        row.addView(gap, new LinearLayout.LayoutParams(dp(9), 1));
-        row.addView(bluetooth);
-        TextView gap2 = makeText(Color.TRANSPARENT, 4, false);
-        row.addView(gap2, new LinearLayout.LayoutParams(dp(9), 1));
-        row.addView(battery);
-
-        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, dp(34),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        params.y = dp(5);
-        if (Build.VERSION.SDK_INT >= 31) {
-            params.setBlurBehindRadius(dp(18));
-            params.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
-        }
-        bar = row;
-        windowManager.addView(bar, params);
+    private GradientDrawable glass(int radius) {
+        GradientDrawable d = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xE83A465B, 0xD91B2435, 0xE82A3549});
+        d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), 0x88FFFFFF);
+        return d;
     }
 
     private TextView makeText(int color, int size, boolean bold) {
         TextView t = new TextView(this);
         t.setTextColor(color);
         t.setTextSize(size);
-        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setGravity(Gravity.CENTER);
         if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return t;
+    }
+
+    private TextView makeGlassIcon(String glyph) {
+        TextView t = makeText(Color.WHITE, 13, true);
+        t.setText(glyph);
+        t.setBackground(glass(12));
+        t.setElevation(dp(2));
+        t.setPadding(dp(5), 0, dp(5), 0);
+        return t;
+    }
+
+    private void createBar() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(12), 0, dp(10), 0);
+
+        // A single edge-to-edge custom status strip; no floating bar below it.
+        GradientDrawable background = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xF0161D2A, 0xEE202A3D});
+        background.setStroke(dp(1), 0x55FFFFFF);
+        row.setBackground(background);
+
+        clock = makeText(Color.WHITE, 13, true);
+        clock.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        network = makeGlassIcon("◉");
+        bluetooth = makeGlassIcon("ᛒ");
+        battery = makeGlassIcon("▰");
+
+        row.addView(clock, new LinearLayout.LayoutParams(0, -1, 1));
+        addIcon(row, network, 27);
+        addIcon(row, bluetooth, 27);
+        addIcon(row, battery, 48);
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, dp(28),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT);
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        params.y = 0;
+        bar = row;
+        windowManager.addView(bar, params);
+    }
+
+    private void addIcon(LinearLayout row, TextView icon, int width) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(width), dp(23));
+        p.leftMargin = dp(4);
+        row.addView(icon, p);
     }
 
     private void registerUpdates() {
@@ -102,6 +118,8 @@ public class GlassStatusService extends Service {
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
         f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
         f.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
+        f.addAction(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_TIME_CHANGED);
         registerReceiver(receiver, f);
     }
 
@@ -115,11 +133,11 @@ public class GlassStatusService extends Service {
 
     private String readBattery() {
         Intent i = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (i == null) return "BAT";
+        if (i == null) return "▰";
         int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
         int pct = scale > 0 ? Math.round(level * 100f / scale) : -1;
-        return pct >= 0 ? "▰ " + pct + "%" : "BAT";
+        return pct >= 0 ? "▰ " + pct + "%" : "▰";
     }
 
     private String readNetwork() {
@@ -127,9 +145,9 @@ public class GlassStatusService extends Service {
         if (cm == null) return "◌";
         NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
         if (caps == null) return "○";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "4G";
-        return "NET";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "⌁";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "◉";
+        return "○";
     }
 
     private String readBluetooth() {
@@ -137,7 +155,7 @@ public class GlassStatusService extends Service {
             if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED)
                 return "ᛒ";
             BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            return a != null && a.isEnabled() ? "ᛒ" : "ᛒ̸";
+            return a != null && a.isEnabled() ? "ᛒ" : "ᛒ";
         } catch (Exception e) { return "ᛒ"; }
     }
 

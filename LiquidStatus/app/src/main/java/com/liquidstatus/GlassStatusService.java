@@ -17,6 +17,9 @@ import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.IBinder;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.telephony.PhoneStateListener;
 import android.telephony.SignalStrength;
 import android.telephony.SubscriptionManager;
@@ -41,6 +44,9 @@ public class GlassStatusService extends Service {
     private int signalLevel = 0;
     private TelephonyManager signalTelephony;
     private PhoneStateListener signalListener;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback wifiCallback;
+    private boolean wifiConnected = false;
     private final Runnable showStatusBar = new Runnable() {
         @Override public void run() {
             if (statusBar != null) statusBar.setVisibility(View.VISIBLE);
@@ -72,6 +78,7 @@ public class GlassStatusService extends Service {
         registerUpdates();
         readBattery(null);
         startSignalUpdates();
+        startWifiUpdates();
     }
 
     private void registerUpdates() {
@@ -105,6 +112,42 @@ public class GlassStatusService extends Service {
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(ACTION_SETTINGS);
         registerReceiver(receiver, filter);
+    }
+
+    private void startWifiUpdates() {
+        connectivityManager = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (connectivityManager == null) return;
+        updateWifiState();
+        wifiCallback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) {
+                updateWifiState();
+            }
+            @Override public void onLost(Network network) {
+                updateWifiState();
+            }
+            @Override public void onCapabilitiesChanged(Network network,
+                    NetworkCapabilities capabilities) {
+                updateWifiState();
+            }
+        };
+        try {
+            connectivityManager.registerDefaultNetworkCallback(wifiCallback);
+        } catch (Exception ignored) {}
+    }
+
+    private void updateWifiState() {
+        boolean connected = false;
+        try {
+            if (connectivityManager != null) {
+                Network network = connectivityManager.getActiveNetwork();
+                NetworkCapabilities caps = network != null
+                    ? connectivityManager.getNetworkCapabilities(network) : null;
+                connected = caps != null
+                    && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+            }
+        } catch (SecurityException ignored) {}
+        wifiConnected = connected;
+        if (statusBar != null) statusBar.postInvalidate();
     }
 
     private void startSignalUpdates() {
@@ -237,11 +280,15 @@ public class GlassStatusService extends Service {
             }
             canvas.restore();
 
-            // Wi-Fi: three evenly spaced arches with rounded ends and a separate round dot.
+            // Wi-Fi stays visible: white when connected, muted gray when disconnected.
+            int wifiColor = wifiConnected ? iconColor
+                : (nightMode == Configuration.UI_MODE_NIGHT_YES
+                    ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178));
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
             stroke(2.8f);
+            paint.setColor(wifiColor);
             Path wifiPath = new Path();
 
             // Outer layer
@@ -269,6 +316,7 @@ public class GlassStatusService extends Service {
 
             // The dot is independent of the arches and centered beneath the innermost layer.
             fill();
+            paint.setColor(wifiColor);
             canvas.drawCircle(wifiCx, wifiCy + d(9.2f), d(1.35f), paint);
             canvas.restore();
 
@@ -324,6 +372,10 @@ public class GlassStatusService extends Service {
     @Override public void onDestroy() {
         handler.removeCallbacks(showStatusBar);
         stopSignalUpdates();
+        if (connectivityManager != null && wifiCallback != null) {
+            try { connectivityManager.unregisterNetworkCallback(wifiCallback); }
+            catch (Exception ignored) {}
+        }
         if (receiver != null) {
             try { unregisterReceiver(receiver); } catch (Exception ignored) {}
         }

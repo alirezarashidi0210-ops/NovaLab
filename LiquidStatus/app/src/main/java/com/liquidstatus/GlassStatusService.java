@@ -5,166 +5,164 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.RectF;
 import android.os.BatteryManager;
-import android.os.Build;
 import android.os.IBinder;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.net.ConnectivityManager;
-import android.net.NetworkCapabilities;
-import android.bluetooth.BluetoothAdapter;
-import android.content.pm.PackageManager;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
 public class GlassStatusService extends Service {
     private WindowManager windowManager;
-    private View bar;
-    private TextView clock, network, bluetooth, battery;
+    private StatusBarView statusBar;
     private BroadcastReceiver receiver;
+    private int batteryLevel = 100;
 
     @Override public void onCreate() {
         super.onCreate();
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        createBar();
-        registerUpdates();
-        updateInfo();
-    }
-
-    private GradientDrawable glass(int radius) {
-        GradientDrawable d = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xE83A465B, 0xD91B2435, 0xE82A3549});
-        d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), 0x88FFFFFF);
-        return d;
-    }
-
-    private TextView makeText(int color, int size, boolean bold) {
-        TextView t = new TextView(this);
-        t.setTextColor(color);
-        t.setTextSize(size);
-        t.setGravity(Gravity.CENTER);
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        return t;
-    }
-
-    private TextView makeGlassIcon(String glyph) {
-        TextView t = makeText(Color.WHITE, 13, true);
-        t.setText(glyph);
-        t.setBackground(glass(12));
-        t.setElevation(dp(2));
-        t.setPadding(dp(5), 0, dp(5), 0);
-        return t;
-    }
-
-    private void createBar() {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(12), 0, dp(10), 0);
-
-        // A single edge-to-edge custom status strip; no floating bar below it.
-        GradientDrawable background = new GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xF0161D2A, 0xEE202A3D});
-        background.setStroke(dp(1), 0x55FFFFFF);
-        row.setBackground(background);
-
-        clock = makeText(Color.WHITE, 13, true);
-        clock.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        network = makeGlassIcon("◉");
-        bluetooth = makeGlassIcon("ᛒ");
-        battery = makeGlassIcon("▰");
-
-        row.addView(clock, new LinearLayout.LayoutParams(0, -1, 1));
-        addIcon(row, network, 27);
-        addIcon(row, bluetooth, 27);
-        addIcon(row, battery, 48);
-
+        statusBar = new StatusBarView(this);
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, dp(28),
+            WindowManager.LayoutParams.MATCH_PARENT,
+            dp(28),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            PixelFormat.TRANSLUCENT
+        );
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.x = 0;
         params.y = 0;
-        bar = row;
-        windowManager.addView(bar, params);
-    }
-
-    private void addIcon(LinearLayout row, TextView icon, int width) {
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(width), dp(23));
-        p.leftMargin = dp(4);
-        row.addView(icon, p);
+        windowManager.addView(statusBar, params);
+        registerUpdates();
+        readBattery(null);
     }
 
     private void registerUpdates() {
         receiver = new BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) { updateInfo(); }
+            @Override public void onReceive(Context context, Intent intent) {
+                if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                    readBattery(intent);
+                }
+                if (statusBar != null) statusBar.invalidate();
+            }
         };
-        IntentFilter f = new IntentFilter();
-        f.addAction(Intent.ACTION_BATTERY_CHANGED);
-        f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
-        f.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
-        f.addAction(Intent.ACTION_TIME_TICK);
-        f.addAction(Intent.ACTION_TIME_CHANGED);
-        registerReceiver(receiver, f);
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_BATTERY_CHANGED);
+        filter.addAction(Intent.ACTION_TIME_TICK);
+        filter.addAction(Intent.ACTION_TIME_CHANGED);
+        registerReceiver(receiver, filter);
     }
 
-    private void updateInfo() {
-        if (clock == null) return;
-        clock.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
-        battery.setText(readBattery());
-        network.setText(readNetwork());
-        bluetooth.setText(readBluetooth());
+    private void readBattery(Intent intent) {
+        Intent battery = intent;
+        if (battery == null) {
+            battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        }
+        if (battery != null) {
+            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 100);
+            int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            if (scale > 0) batteryLevel = Math.max(0, Math.min(100, Math.round(level * 100f / scale)));
+        }
+        if (statusBar != null) statusBar.invalidate();
     }
 
-    private String readBattery() {
-        Intent i = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (i == null) return "▰";
-        int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
-        int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-        int pct = scale > 0 ? Math.round(level * 100f / scale) : -1;
-        return pct >= 0 ? "▰ " + pct + "%" : "▰";
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private String readNetwork() {
-        ConnectivityManager cm = (ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-        if (cm == null) return "◌";
-        NetworkCapabilities caps = cm.getNetworkCapabilities(cm.getActiveNetwork());
-        if (caps == null) return "○";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "⌁";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "◉";
-        return "○";
-    }
+    private class StatusBarView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float density;
+        private final SimpleDateFormat timeFormat =
+            new SimpleDateFormat("HH:mm", Locale.getDefault());
 
-    private String readBluetooth() {
-        try {
-            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED)
-                return "ᛒ";
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            return a != null && a.isEnabled() ? "ᛒ" : "ᛒ";
-        } catch (Exception e) { return "ᛒ"; }
-    }
+        StatusBarView(Context context) {
+            super(context);
+            density = getResources().getDisplayMetrics().density;
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            setBackgroundColor(Color.TRANSPARENT);
+        }
 
-    private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + 0.5f); }
+        private float d(float value) { return value * density; }
+
+        private void stroke(Canvas canvas, float width) {
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(d(width));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float h = getHeight();
+            float baseline = d(19);
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+            paint.setTextSize(d(14));
+            canvas.drawText(timeFormat.format(new Date()), d(16), baseline, paint);
+
+            // Cellular signal: four clean iPhone-style bars.
+            float right = getWidth() - d(83);
+            float base = d(19);
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.FILL);
+            float[] heights = {d(5), d(8), d(11), d(14)};
+            for (int i = 0; i < heights.length; i++) {
+                float x = right + d(i * 4.2f);
+                canvas.drawRoundRect(x, base - heights[i], x + d(2.8f), base,
+                    d(1.2f), d(1.2f), paint);
+            }
+
+            // Wi-Fi arcs.
+            float cx = getWidth() - d(48);
+            float cy = d(12);
+            stroke(canvas, 1.8f);
+            RectF arc = new RectF(cx - d(8), cy - d(5), cx + d(8), cy + d(11));
+            canvas.drawArc(arc, 225, 90, false, paint);
+            arc.set(cx - d(5.2f), cy - d(2.2f), cx + d(5.2f), cy + d(8.2f));
+            canvas.drawArc(arc, 225, 90, false, paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(cx, cy + d(5.4f), d(1.35f), paint);
+
+            // Battery outline and live fill level.
+            float bx = getWidth() - d(34);
+            float by = d(7);
+            float bw = d(19);
+            float bh = d(11);
+            stroke(canvas, 1.35f);
+            RectF body = new RectF(bx, by, bx + bw, by + bh);
+            canvas.drawRoundRect(body, d(2.5f), d(2.5f), paint);
+            paint.setStyle(Paint.Style.FILL);
+            float innerWidth = (bw - d(4)) * batteryLevel / 100f;
+            canvas.drawRoundRect(bx + d(2), by + d(2), bx + d(2) + innerWidth,
+                by + bh - d(2), d(1), d(1), paint);
+            canvas.drawRoundRect(bx + bw + d(1), by + d(3.3f),
+                bx + bw + d(3), by + d(7.7f), d(1), d(1), paint);
+        }
+    }
 
     @Override public void onDestroy() {
-        if (receiver != null) try { unregisterReceiver(receiver); } catch (Exception ignored) {}
-        if (windowManager != null && bar != null) try { windowManager.removeView(bar); } catch (Exception ignored) {}
+        if (receiver != null) {
+            try { unregisterReceiver(receiver); } catch (Exception ignored) {}
+        }
+        if (windowManager != null && statusBar != null) {
+            try { windowManager.removeView(statusBar); } catch (Exception ignored) {}
+        }
         super.onDestroy();
     }
+
     @Override public IBinder onBind(Intent intent) { return null; }
 }

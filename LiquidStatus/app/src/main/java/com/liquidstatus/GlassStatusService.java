@@ -40,7 +40,6 @@ public class GlassStatusService extends Service {
     private BroadcastReceiver receiver;
     private int batteryLevel = 100;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean chargingGreen = false;
     private int signalLevel = 0;
     private TelephonyManager signalTelephony;
     private PhoneStateListener signalListener;
@@ -50,12 +49,6 @@ public class GlassStatusService extends Service {
     private final Runnable showStatusBar = new Runnable() {
         @Override public void run() {
             if (statusBar != null) statusBar.setVisibility(View.VISIBLE);
-        }
-    };
-    private final Runnable enableChargingGreen = new Runnable() {
-        @Override public void run() {
-            chargingGreen = true;
-            if (statusBar != null) statusBar.invalidate();
         }
     };
 
@@ -88,17 +81,10 @@ public class GlassStatusService extends Service {
                 if (Intent.ACTION_BATTERY_CHANGED.equals(action)) readBattery(intent);
                 if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
                     handler.removeCallbacks(showStatusBar);
-        stopSignalUpdates();
-        handler.removeCallbacks(enableChargingGreen);
-                    handler.removeCallbacks(enableChargingGreen);
-                    chargingGreen = false;
                     if (statusBar != null) statusBar.setVisibility(View.GONE);
                     handler.postDelayed(showStatusBar, 5000);
-                    handler.postDelayed(enableChargingGreen, 5000);
                 }
                 if (Intent.ACTION_POWER_DISCONNECTED.equals(action)) {
-                    handler.removeCallbacks(enableChargingGreen);
-                    chargingGreen = false;
                     if (statusBar != null) statusBar.invalidate();
                 }
                 if (statusBar != null) statusBar.invalidate();
@@ -334,8 +320,7 @@ public class GlassStatusService extends Service {
                 ? Color.rgb(48, 48, 51) : Color.rgb(176, 176, 181);
             int terminalColor = darkUi
                 ? Color.rgb(76, 76, 80) : Color.rgb(145, 145, 150);
-            int chargeColor = chargingGreen
-                ? Color.rgb(52, 199, 89) : iconColor;
+            int chargeColor = iconColor;
 
             // One solid rounded body; deliberately no outline or inner border.
             paint.setStyle(Paint.Style.FILL);
@@ -345,19 +330,21 @@ public class GlassStatusService extends Service {
             canvas.drawRoundRect(body, radius, radius, paint);
 
             // Charge block has rounded left corners and a perfectly straight vertical end.
-            float chargeWidth = Math.max(d(1.8f), (bw - d(0.6f)) * batteryLevel / 100f);
-            float dividerX = Math.min(bx + bw - d(2.0f), bx + chargeWidth);
-            float leftRadius = radius;
-            Path charge = new Path();
-            charge.moveTo(dividerX, by);
-            charge.lineTo(bx + leftRadius, by);
-            charge.quadTo(bx, by, bx, by + leftRadius);
-            charge.lineTo(bx, by + bh - leftRadius);
-            charge.quadTo(bx, by + bh, bx + leftRadius, by + bh);
-            charge.lineTo(dividerX, by + bh);
-            charge.close();
-            paint.setColor(chargeColor);
-            canvas.drawPath(charge, paint);
+            float chargeWidth = bw * batteryLevel / 100f;
+            if (chargeWidth > 0f) {
+                float dividerX = bx + chargeWidth;
+                float leftRadius = radius;
+                Path charge = new Path();
+                charge.moveTo(dividerX, by);
+                charge.lineTo(bx + leftRadius, by);
+                charge.quadTo(bx, by, bx, by + leftRadius);
+                charge.lineTo(bx, by + bh - leftRadius);
+                charge.quadTo(bx, by + bh, bx + leftRadius, by + bh);
+                charge.lineTo(dividerX, by + bh);
+                charge.close();
+                paint.setColor(chargeColor);
+                canvas.drawPath(charge, paint);
+            }
 
             // Separate rounded terminal, intentionally gray rather than white.
             paint.setColor(terminalColor);

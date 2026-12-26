@@ -85,7 +85,7 @@ public class GlassStatusService extends Service {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
         private final SimpleDateFormat timeFormat =
-            new SimpleDateFormat("HH:mm", Locale.getDefault());
+            new SimpleDateFormat("h:mm", Locale.US);
 
         StatusBarView(Context context) {
             super(context);
@@ -135,46 +135,59 @@ public class GlassStatusService extends Service {
             canvas.drawText(timeFormat.format(new Date()), timeX, baseline, paint);
             canvas.restore();
 
-            // iOS 27-inspired cellular bars: straight sides with lightly rounded corners.
+            // iOS 27-inspired cellular glyph: four solid stepped columns, softly rounded rather than pill-shaped.
             float signalRight = getWidth() - d(87);
             float iconBase = d(20);
             beginElement(canvas, "signal", signalRight + d(8), iconBase - d(7));
             fill();
-            float[] heights = {6.0f, 9.0f, 12.5f, 16.0f};
-            float barWidth = 3.8f;
-            float barGap = 1.8f;
+            float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
+            float barWidth = 4.0f;
+            float barGap = 1.7f;
             for (int i = 0; i < heights.length; i++) {
                 float left = signalRight + d(i * (barWidth + barGap));
                 float top = iconBase - d(heights[i]);
-                canvas.drawRoundRect(left, top, left + d(barWidth), iconBase,
-                    d(1.25f), d(1.25f), paint);
+                RectF bar = new RectF(left, top, left + d(barWidth), iconBase);
+                canvas.drawRoundRect(bar, d(1.45f), d(1.45f), paint);
             }
             canvas.restore();
 
-            // iOS 27-inspired Wi-Fi: broad smooth arcs with rounded ends and a soft lower point.
+            // iOS 27-inspired Wi-Fi glyph: two thick open arches and a filled rounded triangular base.
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
-            stroke(2.8f);
+            stroke(2.9f);
             Path wifiPath = new Path();
-            wifiPath.moveTo(wifiCx - d(9.0f), wifiCy - d(1.2f));
-            wifiPath.cubicTo(wifiCx - d(4.6f), wifiCy - d(6.4f),
-                wifiCx + d(4.6f), wifiCy - d(6.4f),
-                wifiCx + d(9.0f), wifiCy - d(1.2f));
+            wifiPath.moveTo(wifiCx - d(9.2f), wifiCy - d(1.2f));
+            wifiPath.cubicTo(wifiCx - d(4.8f), wifiCy - d(6.6f),
+                wifiCx + d(4.8f), wifiCy - d(6.6f),
+                wifiCx + d(9.2f), wifiCy - d(1.2f));
             canvas.drawPath(wifiPath, paint);
             wifiPath.reset();
             wifiPath.moveTo(wifiCx - d(5.6f), wifiCy + d(2.0f));
-            wifiPath.cubicTo(wifiCx - d(2.8f), wifiCy - d(1.4f),
-                wifiCx + d(2.8f), wifiCy - d(1.4f),
+            wifiPath.cubicTo(wifiCx - d(3.0f), wifiCy - d(1.2f),
+                wifiCx + d(3.0f), wifiCy - d(1.2f),
                 wifiCx + d(5.6f), wifiCy + d(2.0f));
             canvas.drawPath(wifiPath, paint);
-            wifiPath.reset();
-            wifiPath.moveTo(wifiCx - d(2.2f), wifiCy + d(5.0f));
-            wifiPath.quadTo(wifiCx, wifiCy + d(2.8f),
-                wifiCx + d(2.2f), wifiCy + d(5.0f));
-            canvas.drawPath(wifiPath, paint);
+
             fill();
-            canvas.drawCircle(wifiCx, wifiCy + d(6.9f), d(1.45f), paint);
+            Path wifiBase = new Path();
+            wifiBase.moveTo(wifiCx - d(2.6f), wifiCy + d(4.0f));
+            wifiBase.cubicTo(wifiCx - d(2.6f), wifiCy + d(2.1f),
+                wifiCx - d(1.1f), wifiCy + d(1.4f),
+                wifiCx, wifiCy + d(1.4f));
+            wifiBase.cubicTo(wifiCx + d(1.1f), wifiCy + d(1.4f),
+                wifiCx + d(2.6f), wifiCy + d(2.1f),
+                wifiCx + d(2.6f), wifiCy + d(4.0f));
+            wifiBase.quadTo(wifiCx + d(2.6f), wifiCy + d(4.9f),
+                wifiCx + d(1.9f), wifiCy + d(5.6f));
+            wifiBase.lineTo(wifiCx + d(0.7f), wifiCy + d(7.0f));
+            wifiBase.quadTo(wifiCx, wifiCy + d(7.7f),
+                wifiCx - d(0.7f), wifiCy + d(7.0f));
+            wifiBase.lineTo(wifiCx - d(1.9f), wifiCy + d(5.6f));
+            wifiBase.quadTo(wifiCx - d(2.6f), wifiCy + d(4.9f),
+                wifiCx - d(2.6f), wifiCy + d(4.0f));
+            wifiBase.close();
+            canvas.drawPath(wifiBase, paint);
             canvas.restore();
 
             // Rounded iOS-style battery body, live charge fill, and distinct terminal.

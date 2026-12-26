@@ -247,7 +247,7 @@ public class GlassStatusService extends Service {
             canvas.restore();
 
             // Real cellular signal level from Android's telephony API (0-4).
-            float signalRight = getWidth() - d(87);
+            float signalRight = getWidth() - d(105);
             float iconBase = d(20);
             beginElement(canvas, "signal", signalRight + d(8), iconBase - d(7));
             float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
@@ -270,7 +270,7 @@ public class GlassStatusService extends Service {
             int wifiColor = wifiConnected ? iconColor
                 : (nightMode == Configuration.UI_MODE_NIGHT_YES
                     ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178));
-            float wifiCx = getWidth() - d(49);
+            float wifiCx = getWidth() - d(72);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
             stroke(2.8f);
@@ -320,7 +320,7 @@ public class GlassStatusService extends Service {
                 ? Color.rgb(48, 48, 51) : Color.rgb(176, 176, 181);
             int terminalColor = darkUi
                 ? Color.rgb(76, 76, 80) : Color.rgb(145, 145, 150);
-            int chargeColor = iconColor;
+            int chargeColor = batteryLevel <= 20 ? Color.RED : iconColor;
 
             // One solid rounded body; deliberately no outline or inner border.
             paint.setStyle(Paint.Style.FILL);
@@ -328,6 +328,17 @@ public class GlassStatusService extends Service {
             paint.setColor(bodyColor);
             RectF body = new RectF(bx, by, bx + bw, by + bh);
             canvas.drawRoundRect(body, radius, radius, paint);
+
+            // Show the numeric battery level only at 20% or below (without a percent sign).
+            if (batteryLevel <= 20) {
+                fill();
+                paint.setColor(iconColor);
+                paint.setTypeface(android.graphics.Typeface.create(
+                    "sans-serif-medium", android.graphics.Typeface.NORMAL));
+                paint.setTextSize(d(10));
+                paint.setTextAlign(Paint.Align.RIGHT);
+                canvas.drawText(String.valueOf(batteryLevel), bx - d(5), by + bh - d(1), paint);
+            }
 
             // Charge block has rounded left corners and a perfectly straight vertical end.
             float chargeWidth = bw * batteryLevel / 100f;

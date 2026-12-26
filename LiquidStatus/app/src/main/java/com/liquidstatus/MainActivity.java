@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -18,6 +20,7 @@ import rikka.shizuku.Shizuku;
 
 public class MainActivity extends Activity {
     private static final int SHIZUKU_REQUEST = 41;
+    private static final int PHONE_PERMISSION_REQUEST = 42;
     private static final String PREFS = "status_custom";
     private static final String ACTION_SETTINGS = "com.liquidstatus.SETTINGS_CHANGED";
     private TextView status;
@@ -168,8 +171,28 @@ public class MainActivity extends Activity {
             status.setText("اول اجازه نمایش روی برنامه‌ها را فعال کن.");
             return;
         }
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},
+                PHONE_PERMISSION_REQUEST);
+            status.setText("برای نمایش قدرت واقعی آنتن، مجوز تلفن را تأیید کن.");
+            return;
+        }
         startService(new Intent(this, GlassStatusService.class));
         status.setText("نوار فعال شد.");
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode,
+            String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PHONE_PERMISSION_REQUEST) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startGlass();
+            } else if (status != null) {
+                status.setText("مجوز تلفن داده نشد؛ آنتن واقعی قابل خواندن نیست.");
+            }
+        }
     }
 
     private void refreshStatus() {

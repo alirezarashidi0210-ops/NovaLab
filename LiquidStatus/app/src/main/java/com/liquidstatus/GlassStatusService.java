@@ -32,7 +32,7 @@ public class GlassStatusService extends Service {
         statusBar = new StatusBarView(this);
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
-            dp(28),
+            dp(30),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -51,9 +51,7 @@ public class GlassStatusService extends Service {
     private void registerUpdates() {
         receiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
-                if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
-                    readBattery(intent);
-                }
+                if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) readBattery(intent);
                 if (statusBar != null) statusBar.invalidate();
             }
         };
@@ -66,13 +64,13 @@ public class GlassStatusService extends Service {
 
     private void readBattery(Intent intent) {
         Intent battery = intent;
-        if (battery == null) {
-            battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        }
+        if (battery == null) battery = registerReceiver(null,
+            new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (battery != null) {
             int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 100);
             int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-            if (scale > 0) batteryLevel = Math.max(0, Math.min(100, Math.round(level * 100f / scale)));
+            if (scale > 0) batteryLevel = Math.max(0,
+                Math.min(100, Math.round(level * 100f / scale)));
         }
         if (statusBar != null) statusBar.invalidate();
     }
@@ -87,6 +85,15 @@ public class GlassStatusService extends Service {
         private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("HH:mm", Locale.getDefault());
 
+        // MANUAL POSITIONING: change these values (dp) to move each element.
+        private static final float TIME_X = 16f;
+        private static final float TIME_BASELINE_Y = 20f;
+        private static final float ICONS_BASELINE_Y = 20f;
+        private static final float SIGNAL_RIGHT_GAP = 86f;
+        private static final float WIFI_RIGHT_GAP = 49f;
+        private static final float BATTERY_RIGHT_GAP = 17f;
+        private static final float ICONS_Y_SHIFT = 0f;
+
         StatusBarView(Context context) {
             super(context);
             density = getResources().getDisplayMetrics().density;
@@ -96,7 +103,14 @@ public class GlassStatusService extends Service {
 
         private float d(float value) { return value * density; }
 
-        private void stroke(Canvas canvas, float width) {
+        private void fill() {
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+        }
+
+        private void stroke(float width) {
             paint.setColor(Color.WHITE);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(d(width));
@@ -106,51 +120,59 @@ public class GlassStatusService extends Service {
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float h = getHeight();
-            float baseline = d(19);
-            paint.setColor(Color.WHITE);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+            fill();
+            paint.setTypeface(android.graphics.Typeface.create(
+                "sans-serif", android.graphics.Typeface.BOLD));
             paint.setTextSize(d(14));
-            canvas.drawText(timeFormat.format(new Date()), d(16), baseline, paint);
+            canvas.drawText(timeFormat.format(new Date()),
+                d(TIME_X), d(TIME_BASELINE_Y), paint);
 
-            // Cellular signal: four clean iPhone-style bars.
-            float right = getWidth() - d(83);
-            float base = d(19);
-            paint.setColor(Color.WHITE);
-            paint.setStyle(Paint.Style.FILL);
-            float[] heights = {d(5), d(8), d(11), d(14)};
+            // iOS 27-style cellular bars: taller, wider and fully rounded.
+            float signalRight = getWidth() - d(SIGNAL_RIGHT_GAP);
+            float base = d(ICONS_BASELINE_Y + ICONS_Y_SHIFT);
+            float[] heights = {5f, 8f, 11f, 14f};
             for (int i = 0; i < heights.length; i++) {
-                float x = right + d(i * 4.2f);
-                canvas.drawRoundRect(x, base - heights[i], x + d(2.8f), base,
-                    d(1.2f), d(1.2f), paint);
+                float left = signalRight + d(i * 4.5f);
+                float top = base - d(heights[i]);
+                canvas.drawRoundRect(left, top, left + d(3.2f), base,
+                    d(2f), d(2f), paint);
             }
 
-            // Wi-Fi arcs.
-            float cx = getWidth() - d(48);
-            float cy = d(12);
-            stroke(canvas, 1.8f);
-            RectF arc = new RectF(cx - d(8), cy - d(5), cx + d(8), cy + d(11));
-            canvas.drawArc(arc, 225, 90, false, paint);
-            arc.set(cx - d(5.2f), cy - d(2.2f), cx + d(5.2f), cy + d(8.2f));
-            canvas.drawArc(arc, 225, 90, false, paint);
-            paint.setStyle(Paint.Style.FILL);
-            canvas.drawCircle(cx, cy + d(5.4f), d(1.35f), paint);
+            // iOS 27-style Wi-Fi: bold rounded arcs and a solid lower dot.
+            float wifiCx = getWidth() - d(WIFI_RIGHT_GAP);
+            float wifiCy = d(11.5f + ICONS_Y_SHIFT);
+            stroke(2.6f);
+            RectF arc = new RectF(wifiCx - d(9f), wifiCy - d(6f),
+                wifiCx + d(9f), wifiCy + d(12f));
+            canvas.drawArc(arc, 225f, 90f, false, paint);
+            arc.set(wifiCx - d(6f), wifiCy - d(3.5f),
+                wifiCx + d(6f), wifiCy + d(8.5f));
+            canvas.drawArc(arc, 225f, 90f, false, paint);
+            arc.set(wifiCx - d(3f), wifiCy - d(1f),
+                wifiCx + d(3f), wifiCy + d(5f));
+            canvas.drawArc(arc, 225f, 90f, false, paint);
+            fill();
+            canvas.drawCircle(wifiCx, wifiCy + d(6.2f), d(1.7f), paint);
 
-            // Battery outline and live fill level.
-            float bx = getWidth() - d(34);
-            float by = d(7);
-            float bw = d(19);
-            float bh = d(11);
-            stroke(canvas, 1.35f);
+            // iOS 27-inspired pill battery with a live charge fill.
+            float bx = getWidth() - d(BATTERY_RIGHT_GAP) - d(23f);
+            float by = d(7f + ICONS_Y_SHIFT);
+            float bw = d(21f);
+            float bh = d(12f);
             RectF body = new RectF(bx, by, bx + bw, by + bh);
-            canvas.drawRoundRect(body, d(2.5f), d(2.5f), paint);
-            paint.setStyle(Paint.Style.FILL);
-            float innerWidth = (bw - d(4)) * batteryLevel / 100f;
-            canvas.drawRoundRect(bx + d(2), by + d(2), bx + d(2) + innerWidth,
-                by + bh - d(2), d(1), d(1), paint);
-            canvas.drawRoundRect(bx + bw + d(1), by + d(3.3f),
-                bx + bw + d(3), by + d(7.7f), d(1), d(1), paint);
+            fill();
+            paint.setAlpha(75);
+            canvas.drawRoundRect(body, d(6f), d(6f), paint);
+            paint.setAlpha(255);
+            canvas.save();
+            Path clip = new Path();
+            clip.addRoundRect(body, d(6f), d(6f), Path.Direction.CW);
+            canvas.clipPath(clip);
+            canvas.drawRect(bx, by, bx + bw * batteryLevel / 100f, by + bh, paint);
+            canvas.restore();
+            RectF cap = new RectF(bx + bw + d(1f), by + d(3.5f),
+                bx + bw + d(3f), by + d(8.5f));
+            canvas.drawRoundRect(cap, d(1f), d(1f), paint);
         }
     }
 

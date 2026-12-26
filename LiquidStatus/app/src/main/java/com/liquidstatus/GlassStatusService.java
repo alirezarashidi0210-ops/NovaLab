@@ -233,33 +233,44 @@ public class GlassStatusService extends Service {
             canvas.drawPath(wifiBase, paint);
             canvas.restore();
 
-            // Refined iOS 27-inspired battery: compact rounded frame, inset level, and terminal.
+            // iOS 27 battery: the charge fill meets the inner left wall with no dark seam.
             float bx = getWidth() - d(40);
             float by = d(7.25f);
             float bw = d(21.5f);
             float bh = d(11.5f);
             float radius = d(3.1f);
+            float outlineWidth = 1.15f;
             RectF body = new RectF(bx, by, bx + bw, by + bh);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
+
+            // Subtle translucent interior, then the charge is clipped to the exact inner cavity.
             fill();
             paint.setAlpha(48);
             canvas.drawRoundRect(body, radius, radius, paint);
             paint.setAlpha(255);
 
-            canvas.save();
+            // Draw the shell before the fill so the fill can run underneath its inner edge.
+            stroke(outlineWidth);
+            canvas.drawRoundRect(body, radius, radius, paint);
+
+            float wall = outlineWidth / 2f;
+            RectF inner = new RectF(bx + wall, by + wall,
+                bx + bw - wall, by + bh - wall);
             Path clip = new Path();
-            RectF inner = new RectF(bx + d(1.2f), by + d(1.2f),
-                bx + bw - d(1.2f), by + bh - d(1.2f));
-            clip.addRoundRect(inner, d(2.1f), d(2.1f), Path.Direction.CW);
+            clip.addRoundRect(inner, radius - wall, radius - wall, Path.Direction.CW);
+            canvas.save();
             canvas.clipPath(clip);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setAlpha(255);
             paint.setColor(chargingGreen ? Color.rgb(52, 199, 89) : iconColor);
-            float fillLeft = bx + d(1.2f);
-            float fillRight = fillLeft + (bw - d(2.4f)) * batteryLevel / 100f;
-            canvas.drawRect(fillLeft, by + d(1.2f), fillRight,
-                by + bh - d(1.2f), paint);
+            float fillLeft = inner.left - d(0.8f); // overlap the outline; clipping leaves no gap.
+            float fillRight = inner.left
+                + (inner.width() * batteryLevel / 100f);
+            canvas.drawRect(fillLeft, inner.top, fillRight, inner.bottom, paint);
             canvas.restore();
 
-            stroke(1.15f);
+            // Repaint only the outer contour; do not draw an inner inset line.
+            stroke(outlineWidth);
             canvas.drawRoundRect(body, radius, radius, paint);
             fill();
             RectF cap = new RectF(bx + bw + d(1f), by + d(3.35f),

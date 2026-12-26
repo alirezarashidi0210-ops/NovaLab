@@ -17,6 +17,11 @@ import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.IBinder;
+import android.telephony.PhoneStateListener;
+import android.telephony.SignalStrength;
+import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
+import android.content.pm.PackageManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -33,6 +38,9 @@ public class GlassStatusService extends Service {
     private int batteryLevel = 100;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean chargingGreen = false;
+    private int signalLevel = 0;
+    private TelephonyManager signalTelephony;
+    private PhoneStateListener signalListener;
     private final Runnable showStatusBar = new Runnable() {
         @Override public void run() {
             if (statusBar != null) statusBar.setVisibility(View.VISIBLE);
@@ -63,6 +71,7 @@ public class GlassStatusService extends Service {
         windowManager.addView(statusBar, params);
         registerUpdates();
         readBattery(null);
+        startSignalUpdates();
     }
 
     private void registerUpdates() {
@@ -72,6 +81,7 @@ public class GlassStatusService extends Service {
                 if (Intent.ACTION_BATTERY_CHANGED.equals(action)) readBattery(intent);
                 if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
                     handler.removeCallbacks(showStatusBar);
+        stopSignalUpdates();
         handler.removeCallbacks(enableChargingGreen);
                     handler.removeCallbacks(enableChargingGreen);
                     chargingGreen = false;
@@ -95,6 +105,39 @@ public class GlassStatusService extends Service {
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(ACTION_SETTINGS);
         registerReceiver(receiver, filter);
+    }
+
+    private void startSignalUpdates() {
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)
+                != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            TelephonyManager base = (TelephonyManager) getSystemService(TELEPHONY_SERVICE);
+            if (base == null) return;
+            int subId = SubscriptionManager.getDefaultDataSubscriptionId();
+            signalTelephony = (subId != SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+                ? base.createForSubscriptionId(subId) : base;
+            signalListener = new PhoneStateListener() {
+                @Override public void onSignalStrengthsChanged(SignalStrength strength) {
+                    super.onSignalStrengthsChanged(strength);
+                    if (strength != null) {
+                        signalLevel = Math.max(0, Math.min(4, strength.getLevel()));
+                        if (statusBar != null) statusBar.postInvalidate();
+                    }
+                }
+            };
+            signalTelephony.listen(signalListener, PhoneStateListener.LISTEN_SIGNAL_STRENGTHS);
+        } catch (SecurityException ignored) {
+            signalLevel = 0;
+        } catch (Exception ignored) {
+            signalLevel = 0;
+        }
+    }
+
+    private void stopSignalUpdates() {
+        try {
+            if (signalTelephony != null && signalListener != null)
+                signalTelephony.listen(signalListener, PhoneStateListener.LISTEN_NONE);
+        } catch (Exception ignored) {}
     }
 
     private void readBattery(Intent intent) {
@@ -174,7 +217,7 @@ public class GlassStatusService extends Service {
             canvas.drawText(timeFormat.format(new Date()), timeX, baseline, paint);
             canvas.restore();
 
-            // iOS 27 reference: four stepped bars; the first is active and the remaining bars are muted gray.
+            // Real cellular signal level from Android's telephony API (0-4).
             float signalRight = getWidth() - d(87);
             float iconBase = d(20);
             beginElement(canvas, "signal", signalRight + d(8), iconBase - d(7));
@@ -184,7 +227,7 @@ public class GlassStatusService extends Service {
             int inactiveSignal = (nightMode == Configuration.UI_MODE_NIGHT_YES)
                 ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178);
             for (int i = 0; i < heights.length; i++) {
-                paint.setColor(i == 0 ? iconColor : inactiveSignal);
+                paint.setColor(i < signalLevel ? iconColor : inactiveSignal);
                 paint.setAlpha(255);
                 paint.setStyle(Paint.Style.FILL);
                 float left = signalRight + d(i * (barWidth + barGap));
@@ -275,14 +318,6 @@ public class GlassStatusService extends Service {
             canvas.drawRoundRect(cap, d(1.05f), d(1.05f), paint);
             canvas.restore();
 
-            // Repaint only the outer contour; do not draw an inner inset line.
-            stroke(outlineWidth);
-            canvas.drawRoundRect(body, radius, radius, paint);
-            fill();
-            RectF cap = new RectF(bx + bw + d(1f), by + d(3.35f),
-                bx + bw + d(3.1f), by + d(8.15f));
-            canvas.drawRoundRect(cap, d(0.9f), d(0.9f), paint);
-            canvas.restore();
         }
     }
 

@@ -350,14 +350,14 @@ public class GlassStatusService extends Service {
             paint.setColor(wifiColor);
             Path wifiPath = new Path();
 
-            // Outer layer
+            // Two smooth, symmetric arches. Their visible lower-to-upper
+            // spacing matches the gap between the inner arch and the dot.
             wifiPath.moveTo(wifiCx - d(10.0f), wifiCy - d(0.2f));
             wifiPath.cubicTo(wifiCx - d(5.5f), wifiCy - d(5.8f),
                 wifiCx + d(5.5f), wifiCy - d(5.8f),
                 wifiCx + d(10.0f), wifiCy - d(0.2f));
             canvas.drawPath(wifiPath, paint);
 
-            // Middle layer: same vertical interval as the outer-to-inner spacing.
             wifiPath.reset();
             wifiPath.moveTo(wifiCx - d(6.8f), wifiCy + d(3.0f));
             wifiPath.cubicTo(wifiCx - d(3.8f), wifiCy - d(0.5f),
@@ -365,10 +365,10 @@ public class GlassStatusService extends Service {
                 wifiCx + d(6.8f), wifiCy + d(3.0f));
             canvas.drawPath(wifiPath, paint);
 
-            // Exactly two smooth Wi-Fi arches, with one centered dot below.
+            // Centered dot: top edge is 3.2dp below the inner arch endpoints.
             fill();
             paint.setColor(wifiColor);
-            canvas.drawCircle(wifiCx, wifiCy + d(7.5f), d(1.45f), paint);
+            canvas.drawCircle(wifiCx, wifiCy + d(7.65f), d(1.45f), paint);
             canvas.restore();
 
             // Static battery glyph matched to the supplied reference: white shell,

@@ -371,32 +371,59 @@ public class GlassStatusService extends Service {
             canvas.drawCircle(wifiCx, wifiCy + d(7.65f), d(1.45f), paint);
             canvas.restore();
 
-            // Battery geometry follows Project 1 (2).svg (24x24 viewBox).
-            // Keep the SVG's actual proportions and corner radii; do not approximate it as a capsule.
+            // Battery geometry follows the supplied 24x24 SVG.
             float bx = getWidth() - d(34);
             float by = (getHeight() - d(24)) / 2f;
             beginElement(canvas, "battery", bx + d(12), by + d(12));
 
-            // Outer shell: SVG bounds (2.37, 7.92) to (19.78, 16.08), radius 2.78.
-            paint.setStyle(Paint.Style.FILL_AND_STROKE);
-            paint.setStrokeWidth(d(0.24f));
-            paint.setStrokeJoin(Paint.Join.MITER);
-            paint.setStrokeCap(Paint.Cap.SQUARE);
+            // Outer shell.
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(iconColor);
             RectF shell = new RectF(
                 bx + d(2.37f), by + d(7.92f),
                 bx + d(19.78f), by + d(16.08f));
             canvas.drawRoundRect(shell, d(2.78f), d(2.78f), paint);
 
-            // Inner reservoir is black in the supplied full-charge SVG.
-            // Its smaller 1.98 radius and exact inset are preserved.
+            // Dark channel between the shell and the inner charge reservoir.
             paint.setColor(Color.BLACK);
             RectF reservoir = new RectF(
                 bx + d(3.44f), by + d(9.00f),
                 bx + d(18.71f), by + d(15.00f));
-            canvas.drawRoundRect(reservoir, d(1.98f), d(1.98f), paint);
+            canvas.drawRoundRect(reservoir, d(1.46f), d(1.46f), paint);
 
-            // Terminal: separate D-shaped end, copied from the SVG arc geometry.
+            // Fill grows from left to right with the actual battery percentage.
+            float level = Math.max(0, Math.min(100, batteryLevel));
+            boolean full = level >= 100;
+            boolean low = level <= 20;
+            boolean showPercent = !full && (isCharging || low);
+            int fillColor = (isCharging && !full) ? Color.rgb(42, 205, 105) : iconColor;
+            if (level > 0) {
+                canvas.save();
+                Path reservoirClip = new Path();
+                reservoirClip.addRoundRect(reservoir, d(1.46f), d(1.46f), Path.Direction.CW);
+                canvas.clipPath(reservoirClip);
+                paint.setColor(full ? iconColor : fillColor);
+                float innerLeft = bx + d(4.90f);
+                float innerRight = bx + d(19.10f);
+                float fillRight = innerLeft + (innerRight - innerLeft) * (level / 100f);
+                canvas.drawRect(innerLeft, by + d(9.80f), fillRight, by + d(14.20f), paint);
+                canvas.restore();
+            }
+
+            // Percentage appears only at 0-20%, or while charging; never at 100%.
+            if (showPercent) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(isCharging ? Color.WHITE : Color.RED);
+                paint.setTypeface(android.graphics.Typeface.create(
+                    "sans-serif", android.graphics.Typeface.BOLD));
+                paint.setTextAlign(Paint.Align.CENTER);
+                paint.setTextSize(d(4.7f));
+                float textX = bx + d(11.95f);
+                float textY = by + d(13.15f);
+                canvas.drawText(String.valueOf(batteryLevel), textX, textY, paint);
+            }
+
+            // Separate battery terminal.
             Path terminal = new Path();
             terminal.moveTo(bx + d(20.00f), by + d(10.83f));
             terminal.arcTo(
@@ -404,11 +431,8 @@ public class GlassStatusService extends Service {
                     bx + d(21.03f), by + d(13.17f)),
                 -90f, 180f, false);
             terminal.close();
+            paint.setStyle(Paint.Style.FILL);
             paint.setColor(iconColor);
-            canvas.drawPath(terminal, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(d(0.24f));
-            paint.setColor(Color.BLACK);
             canvas.drawPath(terminal, paint);
             canvas.restore();
 

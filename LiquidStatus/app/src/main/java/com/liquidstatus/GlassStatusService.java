@@ -1,6 +1,8 @@
 package com.liquidstatus;
 
 import android.app.Service;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -197,7 +199,10 @@ public class GlassStatusService extends Service {
                 Math.min(100, Math.round(level * 100f / scale)));
         }
         updateAppVisibility();
-        if (statusBar != null) statusBar.invalidate();
+        if (statusBar != null) {
+            statusBar.animateBatteryState(batteryLevel, isCharging);
+            statusBar.invalidate();
+        }
     }
 
     private boolean hasUsageAccess() {
@@ -244,6 +249,13 @@ public class GlassStatusService extends Service {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
         private int iconColor = Color.WHITE;
+        private float animatedBatteryLevel = 100f;
+        private float animatedPercentAlpha = 0f;
+        private int animatedFillColor = Color.WHITE;
+        private int animatedTextColor = Color.RED;
+        private boolean batteryAnimationInitialized = false;
+        private ValueAnimator batteryAnimator;
+        private final ArgbEvaluator colorEvaluator = new ArgbEvaluator();
         private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("h:mm", Locale.US);
 
@@ -292,6 +304,42 @@ public class GlassStatusService extends Service {
             drawable.setBounds(Math.round(left), Math.round(top),
                 Math.round(left + width), Math.round(top + height));
             drawable.draw(canvas);
+        }
+
+        void animateBatteryState(int level, boolean charging) {
+            boolean full = level >= 100;
+            boolean showPercent = !full && (charging || level <= 20);
+            int targetFillColor = charging && !full
+                ? Color.rgb(42, 205, 105) : iconColor;
+            int targetTextColor = charging ? Color.WHITE : Color.RED;
+            float targetAlpha = showPercent ? 1f : 0f;
+
+            if (!batteryAnimationInitialized) {
+                animatedBatteryLevel = level;
+                animatedFillColor = targetFillColor;
+                animatedTextColor = targetTextColor;
+                animatedPercentAlpha = targetAlpha;
+                batteryAnimationInitialized = true;
+                return;
+            }
+
+            if (batteryAnimator != null) batteryAnimator.cancel();
+            final float startLevel = animatedBatteryLevel;
+            final float startAlpha = animatedPercentAlpha;
+            final int startFillColor = animatedFillColor;
+            final int startTextColor = animatedTextColor;
+
+            batteryAnimator = ValueAnimator.ofFloat(0f, 1f);
+            batteryAnimator.setDuration(420);
+            batteryAnimator.addUpdateListener(animation -> {
+                float t = (float) animation.getAnimatedValue();
+                animatedBatteryLevel = startLevel + (level - startLevel) * t;
+                animatedPercentAlpha = startAlpha + (targetAlpha - startAlpha) * t;
+                animatedFillColor = (Integer) colorEvaluator.evaluate(t, startFillColor, targetFillColor);
+                animatedTextColor = (Integer) colorEvaluator.evaluate(t, startTextColor, targetTextColor);
+                invalidate();
+            });
+            batteryAnimator.start();
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -370,12 +418,10 @@ public class GlassStatusService extends Service {
 
             // The empty reservoir stays fully transparent. Only the charge
             // amount is drawn, clipped to the exact SVG reservoir shape.
-            float level = Math.max(0, Math.min(100, batteryLevel));
-            boolean full = level >= 100;
-            boolean low = level <= 20;
-            boolean showPercent = !full && (isCharging || low);
-            int fillColor = (isCharging && !full)
-                ? Color.rgb(42, 205, 105) : iconColor;
+            float level = Math.max(0f, Math.min(100f, animatedBatteryLevel));
+            boolean full = batteryLevel >= 100;
+            boolean showPercent = animatedPercentAlpha > 0.01f;
+            int fillColor = (isCharging && !full) ? animatedFillColor : iconColor;
 
             drawVector(canvas, R.drawable.status_battery_shell,
                 bx, by, d(24), d(24), iconColor);
@@ -396,14 +442,20 @@ public class GlassStatusService extends Service {
             // Percentage appears only at 0-20%, or while charging; never at 100%.
             if (showPercent) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(isCharging ? Color.WHITE : Color.RED);
+                paint.setColor(animatedTextColor);
+                paint.setAlpha(Math.round(255f * animatedPercentAlpha));
                 paint.setTypeface(android.graphics.Typeface.create(
                     "sans-serif", android.graphics.Typeface.BOLD));
                 paint.setTextAlign(Paint.Align.CENTER);
                 paint.setTextSize(d(4.7f));
                 float textX = bx + d(11.95f);
                 float textY = by + d(13.15f);
+                canvas.save();
+                float textScale = 0.92f + 0.08f * animatedPercentAlpha;
+                canvas.scale(textScale, textScale, textX, textY);
                 canvas.drawText(String.valueOf(batteryLevel), textX, textY, paint);
+                canvas.restore();
+                paint.setAlpha(255);
             }
             canvas.restore();
 

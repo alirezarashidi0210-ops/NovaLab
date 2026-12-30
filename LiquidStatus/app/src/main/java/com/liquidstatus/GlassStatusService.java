@@ -283,6 +283,17 @@ public class GlassStatusService extends Service {
             c.translate(-anchorX, -anchorY);
         }
 
+        private void drawVector(Canvas canvas, int resourceId, float left, float top,
+                float width, float height, int color) {
+            Drawable drawable = getContext().getDrawable(resourceId);
+            if (drawable == null) return;
+            drawable = drawable.mutate();
+            drawable.setTint(color);
+            drawable.setBounds(Math.round(left), Math.round(top),
+                Math.round(left + width), Math.round(top + height));
+            drawable.draw(canvas);
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             // Follow Android's light/dark appearance: dark glyphs on light UI, white glyphs on dark UI.
@@ -319,92 +330,65 @@ public class GlassStatusService extends Service {
                 notificationX += d(15);
             }
 
-            // Real cellular signal level from Android's telephony API (0-4).
+            // Exact signal geometry from the supplied signal.svg.
             float signalRight = getWidth() - d(87);
             float iconBase = d(20);
-            beginElement(canvas, "signal", signalRight + d(8), iconBase - d(7));
-            float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
-            float barWidth = 4.1f;
-            float barGap = 3.2f;
+            float signalAnchorX = signalRight + d(8);
+            float signalAnchorY = iconBase - d(7);
+            beginElement(canvas, "signal", signalAnchorX, signalAnchorY);
             int inactiveSignal = locked ? Color.BLACK : Color.rgb(178, 178, 178);
-            for (int i = 0; i < heights.length; i++) {
-                paint.setColor(i < signalLevel ? iconColor : inactiveSignal);
-                paint.setAlpha(255);
-                paint.setStyle(Paint.Style.FILL);
-                float left = signalRight + d(i * (barWidth + barGap));
-                float top = iconBase - d(heights[i]);
-                RectF bar = new RectF(left, top, left + d(barWidth), iconBase);
-                canvas.drawRoundRect(bar, d(2.05f), d(2.05f), paint);
+            int[] signalResources = {
+                R.drawable.status_signal_4,
+                R.drawable.status_signal_1,
+                R.drawable.status_signal_2,
+                R.drawable.status_signal_3
+            };
+            for (int i = 0; i < signalResources.length; i++) {
+                int color = i < signalLevel ? iconColor : inactiveSignal;
+                drawVector(canvas, signalResources[i],
+                    signalAnchorX - d(12), signalAnchorY - d(12),
+                    d(24), d(24), color);
             }
             canvas.restore();
 
-            // Wi-Fi stays visible: white when connected, muted gray when disconnected.
+            // Exact Wi-Fi geometry from the supplied wifi.svg.
             int wifiColor = wifiConnected ? iconColor
                 : (locked ? Color.BLACK : Color.rgb(178, 178, 178));
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
-            stroke(2.8f);
-            paint.setColor(wifiColor);
-            Path wifiPath = new Path();
-
-            // Two smooth, symmetric arches. Their visible lower-to-upper
-            // spacing matches the gap between the inner arch and the dot.
-            wifiPath.moveTo(wifiCx - d(10.0f), wifiCy - d(0.2f));
-            wifiPath.cubicTo(wifiCx - d(5.5f), wifiCy - d(5.8f),
-                wifiCx + d(5.5f), wifiCy - d(5.8f),
-                wifiCx + d(10.0f), wifiCy - d(0.2f));
-            canvas.drawPath(wifiPath, paint);
-
-            wifiPath.reset();
-            wifiPath.moveTo(wifiCx - d(6.8f), wifiCy + d(3.0f));
-            wifiPath.cubicTo(wifiCx - d(3.8f), wifiCy - d(0.5f),
-                wifiCx + d(3.8f), wifiCy - d(0.5f),
-                wifiCx + d(6.8f), wifiCy + d(3.0f));
-            canvas.drawPath(wifiPath, paint);
-
-            // Centered dot: top edge is 3.2dp below the inner arch endpoints.
-            fill();
-            paint.setColor(wifiColor);
-            canvas.drawCircle(wifiCx, wifiCy + d(7.65f), d(1.45f), paint);
+            drawVector(canvas, R.drawable.status_wifi,
+                wifiCx - d(12), wifiCy + d(3) - d(12),
+                d(24), d(24), wifiColor);
             canvas.restore();
 
-            // Battery geometry follows the supplied 24x24 SVG.
+            // Exact battery shell and reservoir geometry from the supplied battery .svg.
             float bx = getWidth() - d(34);
             float by = (getHeight() - d(24)) / 2f;
             beginElement(canvas, "battery", bx + d(12), by + d(12));
 
-            // Outer shell.
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(iconColor);
-            RectF shell = new RectF(
-                bx + d(2.37f), by + d(7.92f),
-                bx + d(19.78f), by + d(16.08f));
-            canvas.drawRoundRect(shell, d(2.78f), d(2.78f), paint);
-
-            // Dark channel between the shell and the inner charge reservoir.
-            paint.setColor(Color.BLACK);
-            RectF reservoir = new RectF(
-                bx + d(3.44f), by + d(9.00f),
-                bx + d(18.71f), by + d(15.00f));
-            canvas.drawRoundRect(reservoir, d(1.46f), d(1.46f), paint);
-
-            // Fill grows from left to right with the actual battery percentage.
+            // The empty reservoir stays fully transparent. Only the charge
+            // amount is drawn, clipped to the exact SVG reservoir shape.
             float level = Math.max(0, Math.min(100, batteryLevel));
             boolean full = level >= 100;
             boolean low = level <= 20;
             boolean showPercent = !full && (isCharging || low);
-            int fillColor = (isCharging && !full) ? Color.rgb(42, 205, 105) : iconColor;
+            int fillColor = (isCharging && !full)
+                ? Color.rgb(42, 205, 105) : iconColor;
+
+            drawVector(canvas, R.drawable.status_battery_shell,
+                bx, by, d(24), d(24), iconColor);
+
             if (level > 0) {
                 canvas.save();
-                Path reservoirClip = new Path();
-                reservoirClip.addRoundRect(reservoir, d(1.46f), d(1.46f), Path.Direction.CW);
-                canvas.clipPath(reservoirClip);
-                paint.setColor(full ? iconColor : fillColor);
-                float innerLeft = bx + d(4.90f);
-                float innerRight = bx + d(19.10f);
-                float fillRight = innerLeft + (innerRight - innerLeft) * (level / 100f);
-                canvas.drawRect(innerLeft, by + d(9.80f), fillRight, by + d(14.20f), paint);
+                float reservoirLeft = bx + d(4.90f);
+                float reservoirRight = bx + d(19.10f);
+                float fillRight = reservoirLeft
+                    + (reservoirRight - reservoirLeft) * (level / 100f);
+                canvas.clipRect(reservoirLeft, by + d(9.80f),
+                    fillRight, by + d(14.20f));
+                drawVector(canvas, R.drawable.status_battery_reservoir,
+                    bx, by, d(24), d(24), fillColor);
                 canvas.restore();
             }
 
@@ -421,18 +405,7 @@ public class GlassStatusService extends Service {
                 canvas.drawText(String.valueOf(batteryLevel), textX, textY, paint);
             }
 
-            // Separate battery terminal.
-            Path terminal = new Path();
-            terminal.moveTo(bx + d(20.00f), by + d(10.83f));
-            terminal.arcTo(
-                new RectF(bx + d(18.97f), by + d(10.83f),
-                    bx + d(21.03f), by + d(13.17f)),
-                -90f, 180f, false);
-            terminal.close();
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(iconColor);
-            canvas.drawPath(terminal, paint);
-            canvas.restore();
+
 
         }
     }

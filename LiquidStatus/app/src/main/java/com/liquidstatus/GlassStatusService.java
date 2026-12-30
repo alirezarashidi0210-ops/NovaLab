@@ -13,6 +13,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -40,6 +41,7 @@ import java.util.Locale;
 public class GlassStatusService extends Service {
     private static final String PREFS = "status_custom";
     private static final String ACTION_SETTINGS = "com.liquidstatus.SETTINGS_CHANGED";
+    private static final String ACTION_NOTIFICATIONS = "com.liquidstatus.NOTIFICATIONS_CHANGED";
     private WindowManager windowManager;
     private StatusBarView statusBar;
     private BroadcastReceiver receiver;
@@ -90,6 +92,7 @@ public class GlassStatusService extends Service {
                 String action = intent.getAction();
                 if (Intent.ACTION_BATTERY_CHANGED.equals(action)) readBattery(intent);
                 if (ACTION_SETTINGS.equals(action)) updateAppVisibility();
+                if (ACTION_NOTIFICATIONS.equals(action) && statusBar != null) statusBar.invalidate();
                 if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
                     handler.removeCallbacks(showStatusBar);
                     if (statusBar != null) statusBar.setVisibility(View.GONE);
@@ -108,6 +111,7 @@ public class GlassStatusService extends Service {
         filter.addAction(Intent.ACTION_TIME_TICK);
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(ACTION_SETTINGS);
+        filter.addAction(ACTION_NOTIFICATIONS);
         registerReceiver(receiver, filter);
     }
 
@@ -297,6 +301,22 @@ public class GlassStatusService extends Service {
             paint.setTextSize(d(14));
             canvas.drawText(timeFormat.format(new Date()), timeX, baseline, paint);
             canvas.restore();
+
+            // Live notification icons beside the clock.
+            java.util.List<Drawable> notificationIcons = NotificationIconService.getIcons();
+            float notificationX = timeX + paint.measureText(timeFormat.format(new Date())) + d(8);
+            int notificationCount = Math.min(4, notificationIcons.size());
+            for (int n = 0; n < notificationCount; n++) {
+                Drawable notificationIcon = notificationIcons.get(n);
+                if (notificationIcon == null) continue;
+                float iconSize = d(11);
+                int left = (int) notificationX;
+                int top = (int) d(9);
+                notificationIcon.setBounds(left, top, left + (int) iconSize, top + (int) iconSize);
+                try { notificationIcon.setTint(iconColor); } catch (Exception ignored) {}
+                notificationIcon.draw(canvas);
+                notificationX += d(15);
+            }
 
             // Real cellular signal level from Android's telephony API (0-4).
             float signalRight = getWidth() - d(87);

@@ -243,7 +243,7 @@ public class GlassStatusService extends Service {
     private class StatusBarView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
-        private int iconColor = Color.WHITE;
+        private int iconColor = locked ? Color.rgb(40, 40, 40) : Color.WHITE;
         private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("h:mm", Locale.US);
 
@@ -326,8 +326,7 @@ public class GlassStatusService extends Service {
             float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
             float barWidth = 4.1f;
             float barGap = 3.2f;
-            int inactiveSignal = (locked || nightMode == Configuration.UI_MODE_NIGHT_YES)
-                ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178);
+            int inactiveSignal = Color.BLACK;
             for (int i = 0; i < heights.length; i++) {
                 paint.setColor(i < signalLevel ? iconColor : inactiveSignal);
                 paint.setAlpha(255);
@@ -340,9 +339,7 @@ public class GlassStatusService extends Service {
             canvas.restore();
 
             // Wi-Fi stays visible: white when connected, muted gray when disconnected.
-            int wifiColor = wifiConnected ? iconColor
-                : (locked || nightMode == Configuration.UI_MODE_NIGHT_YES
-                    ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178));
+            int wifiColor = wifiConnected ? iconColor : Color.BLACK;
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));

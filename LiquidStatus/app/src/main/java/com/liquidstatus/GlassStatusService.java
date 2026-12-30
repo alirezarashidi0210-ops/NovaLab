@@ -404,8 +404,7 @@ public class GlassStatusService extends Service {
                 float textY = by + d(13.15f);
                 canvas.drawText(String.valueOf(batteryLevel), textX, textY, paint);
             }
-
-
+            canvas.restore();
 
         }
     }

@@ -373,8 +373,11 @@ public class GlassStatusService extends Service {
             float level = Math.max(0, Math.min(100, batteryLevel));
             boolean full = level >= 100;
             boolean low = level <= 20;
-            boolean showPercent = !full && (isCharging || low);
-            int fillColor = (isCharging && !full)
+            // Charging always takes priority over the low-battery warning,
+            // including while the lock screen is visible.
+            boolean chargingPriority = isCharging && !full;
+            boolean showPercent = !full && (chargingPriority || low);
+            int fillColor = chargingPriority
                 ? Color.rgb(42, 205, 105) : iconColor;
 
             drawVector(canvas, R.drawable.status_battery_shell,
@@ -396,7 +399,7 @@ public class GlassStatusService extends Service {
             // Percentage appears only at 0-20%, or while charging; never at 100%.
             if (showPercent) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(isCharging ? Color.WHITE : Color.RED);
+                paint.setColor(chargingPriority ? Color.WHITE : Color.RED);
                 paint.setTypeface(android.graphics.Typeface.create(
                     "sans-serif", android.graphics.Typeface.BOLD));
                 paint.setTextAlign(Paint.Align.CENTER);

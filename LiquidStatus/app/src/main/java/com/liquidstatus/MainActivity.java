@@ -18,6 +18,7 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -130,6 +131,16 @@ public class MainActivity extends Activity {
         note.addView(foot);
         root.addView(note, params(-1, -2, 0, 0, 0, 0));
 
+        TextView positionTitle = text("جابه‌جایی و اندازه آیکون‌ها", 18, Color.WHITE, true);
+        root.addView(positionTitle, params(-1, -2, 0, 18, 0, 4));
+        TextView positionHint = text("موقعیت افقی و عمودی و اندازه هر آیکون را جداگانه تنظیم کن.", 11, 0xFF9299AD, false);
+        root.addView(positionHint, params(-1, -2, 0, 0, 0, 8));
+        addIconControls("ساعت", "time", -100, 100, -30, 30);
+        addIconControls("اعلان‌ها", "notifications", -100, 100, -30, 30);
+        addIconControls("آنتن", "signal", -100, 100, -30, 30);
+        addIconControls("وای‌فای", "wifi", -100, 100, -30, 30);
+        addIconControls("باتری", "battery", -100, 100, -30, 30);
+
         setContentView(scroll);
         refreshAppList();
         refreshPermissions();
@@ -223,6 +234,39 @@ public class MainActivity extends Activity {
         if (apps.isEmpty()) {
             appList.addView(text("برنامه‌ای برای نمایش پیدا نشد.", 13, 0xFF9FA4B8, false));
         }
+    }
+
+    private void addIconControls(String title, String key, int minX, int maxX, int minY, int maxY) {
+        LinearLayout panel = card(0xFF141827, 0xFF20243A);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.addView(text(title, 14, Color.WHITE, true));
+        addSettingSlider(panel, key, "جابجایی افقی", "_x", minX, maxX, 0);
+        addSettingSlider(panel, key, "جابجایی عمودی", "_y", minY, maxY, 0);
+        addSettingSlider(panel, key, "اندازه", "_size", 50, 150, 100);
+        root.addView(panel, params(-1, -2, 0, 0, 0, 8));
+    }
+
+    private void addSettingSlider(LinearLayout parent, String key, String label, String suffix,
+            int min, int max, int fallback) {
+        TextView caption = text(label, 11, 0xFFB9B7CC, false);
+        parent.addView(caption, params(-1, -2, 0, 7, 0, 0));
+        SeekBar seek = new SeekBar(this);
+        seek.setMax(max - min);
+        int current = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(key + suffix, fallback);
+        seek.setProgress(Math.max(0, Math.min(max - min, current - min)));
+        seek.setProgressTintList(ColorStateList.valueOf(0xFF9B78FF));
+        seek.setThumbTintList(ColorStateList.valueOf(0xFFE0D5FF));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int value = min + progress;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(key + suffix, value).apply();
+                sendSettingsChanged();
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        parent.addView(seek, params(-1, dp(34), 0, 0, 0, 0));
     }
 
     private void sendSettingsChanged() {

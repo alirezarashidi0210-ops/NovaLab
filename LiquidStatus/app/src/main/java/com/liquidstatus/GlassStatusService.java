@@ -371,6 +371,7 @@ public class GlassStatusService extends Service {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(showStatusBar);
+        handler.removeCallbacks(appVisibilityCheck);
         stopSignalUpdates();
         if (connectivityManager != null && wifiCallback != null) {
             try { connectivityManager.unregisterNetworkCallback(wifiCallback); }

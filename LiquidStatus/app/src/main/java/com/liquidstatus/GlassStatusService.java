@@ -356,9 +356,10 @@ public class GlassStatusService extends Service {
                 : (locked ? Color.BLACK : Color.rgb(178, 178, 178));
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
-            beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));
+            float wifiAnchorY = d(13);
+            beginElement(canvas, "wifi", wifiCx, wifiAnchorY);
             drawVector(canvas, R.drawable.status_wifi,
-                wifiCx - d(12), wifiCy + d(3) - d(12),
+                wifiCx - d(12), wifiAnchorY - d(12),
                 d(24), d(24), wifiColor);
             canvas.restore();
 

@@ -325,7 +325,7 @@ public class GlassStatusService extends Service {
             beginElement(canvas, "signal", signalRight + d(8), iconBase - d(7));
             float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
             float barWidth = 4.1f;
-            float barGap = 2.7f;
+            float barGap = 3.2f;
             int inactiveSignal = (locked || nightMode == Configuration.UI_MODE_NIGHT_YES)
                 ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178);
             for (int i = 0; i < heights.length; i++) {
@@ -365,78 +365,87 @@ public class GlassStatusService extends Service {
                 wifiCx + d(6.8f), wifiCy + d(3.0f));
             canvas.drawPath(wifiPath, paint);
 
-            // Inner layer
-            wifiPath.reset();
-            wifiPath.moveTo(wifiCx - d(3.5f), wifiCy + d(6.2f));
-            wifiPath.cubicTo(wifiCx - d(1.9f), wifiCy + d(4.3f),
-                wifiCx + d(1.9f), wifiCy + d(4.3f),
-                wifiCx + d(3.5f), wifiCy + d(6.2f));
-            canvas.drawPath(wifiPath, paint);
-
-            // The dot is independent of the arches and centered beneath the innermost layer.
+            // Exactly two smooth Wi-Fi arches, with one centered dot below.
             fill();
             paint.setColor(wifiColor);
-            canvas.drawCircle(wifiCx, wifiCy + d(9.2f), d(1.35f), paint);
+            canvas.drawCircle(wifiCx, wifiCy + d(7.5f), d(1.45f), paint);
             canvas.restore();
 
-            // Minimal iOS 27-style battery glyph based on the approved reference:
-            // solid graphite body, a flush white charge block, and a muted terminal.
+            // iOS 26-inspired battery: thick rounded outline, inset fill and separate terminal.
             float bx = getWidth() - d(40);
-            float by = d(7.25f);
-            float bw = d(21.5f);
-            float bh = d(11.5f);
-            float radius = d(3.1f);
+            float by = d(6.8f);
+            float bw = d(22.8f);
+            float bh = d(12.4f);
+            float outerRadius = d(5.0f);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
 
             boolean darkUi = locked || nightMode == Configuration.UI_MODE_NIGHT_YES;
-            int bodyColor = darkUi
-                ? Color.rgb(48, 48, 51) : Color.rgb(176, 176, 181);
-            int terminalColor = darkUi
-                ? Color.rgb(76, 76, 80) : Color.rgb(145, 145, 150);
-            int chargeColor = isCharging ? Color.rgb(40, 220, 125) : (batteryLevel <= 20 ? Color.RED : iconColor);
+            int outlineColor = darkUi ? Color.rgb(78, 80, 88) : Color.WHITE;
+            int chargeColor = isCharging ? Color.rgb(40, 220, 125)
+                : (batteryLevel <= 20 ? Color.rgb(255, 45, 55) : outlineColor);
 
-            // One solid rounded body; deliberately no outline or inner border.
+            // Thick outer frame.
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(d(1.8f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setColor(outlineColor);
+            RectF outer = new RectF(bx + d(0.9f), by + d(0.9f),
+                bx + bw - d(0.9f), by + bh - d(0.9f));
+            canvas.drawRoundRect(outer, outerRadius, outerRadius, paint);
+
+            // Inner reservoir, evenly inset from the frame.
+            float innerLeft = bx + d(2.35f);
+            float innerTop = by + d(2.35f);
+            float innerRight = bx + bw - d(2.35f);
+            float innerBottom = by + bh - d(2.35f);
+            float innerRadius = d(3.0f);
+            float innerWidth = innerRight - innerLeft;
             paint.setStyle(Paint.Style.FILL);
-            paint.setAlpha(255);
-            paint.setColor(bodyColor);
-            RectF body = new RectF(bx, by, bx + bw, by + bh);
-            canvas.drawRoundRect(body, radius, radius, paint);
 
-            // Charge block has rounded left corners and a perfectly straight vertical end.
-            float chargeWidth = bw * batteryLevel / 100f;
-            if (chargeWidth > 0f) {
-                float dividerX = bx + chargeWidth;
-                float leftRadius = radius;
-                Path charge = new Path();
-                charge.moveTo(dividerX, by);
-                charge.lineTo(bx + leftRadius, by);
-                charge.quadTo(bx, by, bx, by + leftRadius);
-                charge.lineTo(bx, by + bh - leftRadius);
-                charge.quadTo(bx, by + bh, bx + leftRadius, by + bh);
-                charge.lineTo(dividerX, by + bh);
-                charge.close();
+            // Fill starts at the left and scales with the actual battery percentage.
+            float fillWidth = innerWidth * batteryLevel / 100f;
+            if (fillWidth > 0f) {
+                float fillRight = Math.min(innerRight, innerLeft + fillWidth);
+                Path fillPath = new Path();
+                fillPath.moveTo(fillRight, innerTop);
+                fillPath.lineTo(innerLeft + innerRadius, innerTop);
+                fillPath.quadTo(innerLeft, innerTop, innerLeft, innerTop + innerRadius);
+                fillPath.lineTo(innerLeft, innerBottom - innerRadius);
+                fillPath.quadTo(innerLeft, innerBottom, innerLeft + innerRadius, innerBottom);
+                fillPath.lineTo(fillRight, innerBottom);
+                fillPath.close();
                 paint.setColor(chargeColor);
-                canvas.drawPath(charge, paint);
+                canvas.drawPath(fillPath, paint);
             }
 
-            // Show a larger percentage while charging, or in red at 20% and below.
+            // Percentage appears while charging or at 20% and below.
             if (isCharging || batteryLevel <= 20) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(isCharging ? Color.WHITE : Color.RED);
+                paint.setColor(isCharging ? Color.WHITE : Color.rgb(255, 45, 55));
                 paint.setTypeface(android.graphics.Typeface.create(
                     "sans-serif-medium", android.graphics.Typeface.NORMAL));
-                paint.setTextSize(d(8.0f));
+                paint.setTextSize(d(7.6f));
                 paint.setTextAlign(Paint.Align.CENTER);
                 paint.setAlpha(255);
                 canvas.drawText(String.valueOf(batteryLevel),
                     bx + bw / 2f, by + bh / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
             }
 
-            // Separate rounded terminal, intentionally gray rather than white.
-            paint.setColor(terminalColor);
-            RectF cap = new RectF(bx + bw + d(1.0f), by + d(3.35f),
-                bx + bw + d(3.1f), by + d(8.15f));
-            canvas.drawRoundRect(cap, d(1.05f), d(1.05f), paint);
+            // Terminal: flat inner edge and rounded outer edge, centered vertically.
+            float capLeft = bx + bw - d(0.1f);
+            float capRight = bx + bw + d(2.7f);
+            float capTop = by + d(3.65f);
+            float capBottom = by + bh - d(3.65f);
+            Path terminal = new Path();
+            terminal.moveTo(capLeft, capTop);
+            terminal.lineTo(capLeft + d(0.55f), capTop);
+            terminal.quadTo(capRight, capTop, capRight, (capTop + capBottom) / 2f);
+            terminal.quadTo(capRight, capBottom, capLeft + d(0.55f), capBottom);
+            terminal.lineTo(capLeft, capBottom);
+            terminal.close();
+            paint.setColor(outlineColor);
+            canvas.drawPath(terminal, paint);
             canvas.restore();
 
         }

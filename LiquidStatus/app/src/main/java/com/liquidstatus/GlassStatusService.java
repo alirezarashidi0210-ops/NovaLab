@@ -326,7 +326,7 @@ public class GlassStatusService extends Service {
             float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
             float barWidth = 4.1f;
             float barGap = 3.2f;
-            int inactiveSignal = Color.BLACK;
+            int inactiveSignal = locked ? Color.BLACK : Color.rgb(178, 178, 178);
             for (int i = 0; i < heights.length; i++) {
                 paint.setColor(i < signalLevel ? iconColor : inactiveSignal);
                 paint.setAlpha(255);
@@ -339,7 +339,8 @@ public class GlassStatusService extends Service {
             canvas.restore();
 
             // Wi-Fi stays visible: white when connected, muted gray when disconnected.
-            int wifiColor = wifiConnected ? iconColor : Color.BLACK;
+            int wifiColor = wifiConnected ? iconColor
+                : (locked ? Color.BLACK : Color.rgb(178, 178, 178));
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
             beginElement(canvas, "wifi", wifiCx, wifiCy + d(3));

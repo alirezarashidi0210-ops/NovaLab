@@ -371,80 +371,50 @@ public class GlassStatusService extends Service {
             canvas.drawCircle(wifiCx, wifiCy + d(7.5f), d(1.45f), paint);
             canvas.restore();
 
-            // iOS 26-inspired battery: thick rounded outline, inset fill and separate terminal.
+            // Static battery glyph matched to the supplied reference: white shell,
+            // black inset channel, white inner reservoir, and a detached D-shaped terminal.
             float bx = getWidth() - d(40);
-            float by = d(6.8f);
-            float bw = d(22.8f);
-            float bh = d(12.4f);
-            float outerRadius = d(5.0f);
+            float by = d(7.0f);
+            float bw = d(23.8f);
+            float bh = d(11.0f);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
 
-            boolean darkUi = locked || nightMode == Configuration.UI_MODE_NIGHT_YES;
-            int outlineColor = darkUi ? Color.rgb(78, 80, 88) : Color.WHITE;
-            int chargeColor = isCharging ? Color.rgb(40, 220, 125)
-                : (batteryLevel <= 20 ? Color.rgb(255, 45, 55) : outlineColor);
+            int batteryWhite = iconColor;
 
-            // Thick outer frame.
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(d(1.8f));
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
-            paint.setColor(outlineColor);
-            RectF outer = new RectF(bx + d(0.9f), by + d(0.9f),
-                bx + bw - d(0.9f), by + bh - d(0.9f));
-            canvas.drawRoundRect(outer, outerRadius, outerRadius, paint);
-
-            // Inner reservoir, evenly inset from the frame.
-            float innerLeft = bx + d(2.35f);
-            float innerTop = by + d(2.35f);
-            float innerRight = bx + bw - d(2.35f);
-            float innerBottom = by + bh - d(2.35f);
-            float innerRadius = d(3.0f);
-            float innerWidth = innerRight - innerLeft;
+            // Solid outer shell.
             paint.setStyle(Paint.Style.FILL);
+            paint.setColor(batteryWhite);
+            RectF outer = new RectF(bx, by, bx + bw, by + bh);
+            canvas.drawRoundRect(outer, d(5.3f), d(5.3f), paint);
 
-            // Fill starts at the left and scales with the actual battery percentage.
-            float fillWidth = innerWidth * batteryLevel / 100f;
-            if (fillWidth > 0f) {
-                float fillRight = Math.min(innerRight, innerLeft + fillWidth);
-                Path fillPath = new Path();
-                fillPath.moveTo(fillRight, innerTop);
-                fillPath.lineTo(innerLeft + innerRadius, innerTop);
-                fillPath.quadTo(innerLeft, innerTop, innerLeft, innerTop + innerRadius);
-                fillPath.lineTo(innerLeft, innerBottom - innerRadius);
-                fillPath.quadTo(innerLeft, innerBottom, innerLeft + innerRadius, innerBottom);
-                fillPath.lineTo(fillRight, innerBottom);
-                fillPath.close();
-                paint.setColor(chargeColor);
-                canvas.drawPath(fillPath, paint);
-            }
+            // Dark channel separating the shell from the inner white reservoir.
+            RectF channel = new RectF(
+                bx + d(1.25f), by + d(1.25f),
+                bx + bw - d(1.25f), by + bh - d(1.25f));
+            paint.setColor(Color.BLACK);
+            canvas.drawRoundRect(channel, d(4.35f), d(4.35f), paint);
 
-            // Percentage appears while charging or at 20% and below.
-            if (isCharging || batteryLevel <= 20) {
-                paint.setStyle(Paint.Style.FILL);
-                paint.setColor(isCharging ? Color.WHITE : Color.rgb(255, 45, 55));
-                paint.setTypeface(android.graphics.Typeface.create(
-                    "sans-serif-medium", android.graphics.Typeface.NORMAL));
-                paint.setTextSize(d(7.6f));
-                paint.setTextAlign(Paint.Align.CENTER);
-                paint.setAlpha(255);
-                canvas.drawText(String.valueOf(batteryLevel),
-                    bx + bw / 2f, by + bh / 2f - (paint.ascent() + paint.descent()) / 2f, paint);
-            }
+            // Plain white inner reservoir. No percentage or charging treatment.
+            RectF reservoir = new RectF(
+                bx + d(2.2f), by + d(2.2f),
+                bx + bw - d(2.2f), by + bh - d(2.2f));
+            paint.setColor(batteryWhite);
+            canvas.drawRoundRect(reservoir, d(3.35f), d(3.35f), paint);
 
-            // Terminal: flat inner edge and rounded outer edge, centered vertically.
-            float capLeft = bx + bw - d(0.1f);
-            float capRight = bx + bw + d(2.7f);
-            float capTop = by + d(3.65f);
-            float capBottom = by + bh - d(3.65f);
+            // Detached terminal: straight inner edge, softly curved outer edge.
+            float capGap = d(0.95f);
+            float capLeft = bx + bw + capGap;
+            float capRight = capLeft + d(2.15f);
+            float capTop = by + d(2.75f);
+            float capBottom = by + bh - d(2.75f);
             Path terminal = new Path();
             terminal.moveTo(capLeft, capTop);
-            terminal.lineTo(capLeft + d(0.55f), capTop);
+            terminal.lineTo(capLeft + d(0.45f), capTop);
             terminal.quadTo(capRight, capTop, capRight, (capTop + capBottom) / 2f);
-            terminal.quadTo(capRight, capBottom, capLeft + d(0.55f), capBottom);
+            terminal.quadTo(capRight, capBottom, capLeft + d(0.45f), capBottom);
             terminal.lineTo(capLeft, capBottom);
             terminal.close();
-            paint.setColor(outlineColor);
+            paint.setColor(batteryWhite);
             canvas.drawPath(terminal, paint);
             canvas.restore();
 

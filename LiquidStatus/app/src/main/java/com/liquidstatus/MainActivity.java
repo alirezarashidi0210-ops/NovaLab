@@ -88,6 +88,8 @@ public class MainActivity extends Activity {
         });
         addAction("فعال‌سازی دسترسی برنامه‌ها", "برای تشخیص اینکه کدام اپ باز است", () ->
             startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        addAction("دسترسی اعلان‌ها", "برای نمایش آیکون اعلان‌ها کنار ساعت", () ->
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         addAction("شروع نوار وضعیت", "اجرای نوار شناور", () -> startStatusBar());
         addAction("توقف نوار وضعیت", "خاموش کردن نوار شناور", () ->
             stopService(new Intent(this, GlassStatusService.class)));
@@ -158,7 +160,15 @@ public class MainActivity extends Activity {
         if (permissionSummary == null) return;
         String overlay = Settings.canDrawOverlays(this) ? "فعال" : "نیاز به مجوز";
         String usage = hasUsageAccess() ? "فعال" : "نیاز به مجوز";
-        permissionSummary.setText("نمایش روی برنامه‌ها: " + overlay + "\nتشخیص برنامهٔ باز: " + usage);
+        boolean notifications = false;
+        try {
+            String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            notifications = enabled != null && enabled.contains(getPackageName());
+        } catch (Exception ignored) {}
+        String notificationAccess = notifications ? "فعال" : "نیاز به مجوز";
+        permissionSummary.setText("نمایش روی برنامه‌ها: " + overlay
+            + "\nتشخیص برنامهٔ باز: " + usage
+            + "\nدسترسی اعلان‌ها: " + notificationAccess);
     }
 
     private void refreshAppList() {

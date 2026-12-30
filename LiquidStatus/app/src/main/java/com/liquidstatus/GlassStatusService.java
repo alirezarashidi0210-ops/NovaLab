@@ -25,6 +25,11 @@ import android.telephony.SignalStrength;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
 import android.content.pm.PackageManager;
+import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.app.KeyguardManager;
+import android.os.Process;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -46,6 +51,10 @@ public class GlassStatusService extends Service {
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback wifiCallback;
     private boolean wifiConnected = false;
+    private boolean isCharging = false;
+    private final Runnable appVisibilityCheck = new Runnable() {
+        @Override public void run() { updateAppVisibility(); handler.postDelayed(this, 1000); }
+    };
     private final Runnable showStatusBar = new Runnable() {
         @Override public void run() {
             if (statusBar != null) statusBar.setVisibility(View.VISIBLE);
@@ -72,6 +81,7 @@ public class GlassStatusService extends Service {
         readBattery(null);
         startSignalUpdates();
         startWifiUpdates();
+        handler.post(appVisibilityCheck);
     }
 
     private void registerUpdates() {
@@ -174,12 +184,51 @@ public class GlassStatusService extends Service {
         if (battery == null) battery = registerReceiver(null,
             new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (battery != null) {
+            int state = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            isCharging = state == BatteryManager.BATTERY_STATUS_CHARGING || state == BatteryManager.BATTERY_STATUS_FULL;
             int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 100);
             int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             if (scale > 0) batteryLevel = Math.max(0,
                 Math.min(100, Math.round(level * 100f / scale)));
         }
+        updateAppVisibility();
         if (statusBar != null) statusBar.invalidate();
+    }
+
+    private boolean hasUsageAccess() {
+        try {
+            AppOpsManager appOps = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
+            return appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
+        } catch (Exception ignored) { return false; }
+    }
+
+    private String getForegroundPackage() {
+        try {
+            UsageStatsManager usage = (UsageStatsManager) getSystemService(USAGE_STATS_SERVICE);
+            if (usage == null) return null;
+            long now = System.currentTimeMillis();
+            UsageEvents events = usage.queryEvents(now - 5000, now);
+            UsageEvents.Event event = new UsageEvents.Event();
+            String foreground = null;
+            long newest = 0;
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event);
+                if (event.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED && event.getTimeStamp() >= newest) {
+                    newest = event.getTimeStamp();
+                    foreground = event.getPackageName();
+                }
+            }
+            return foreground;
+        } catch (Exception ignored) { return null; }
+    }
+
+    private void updateAppVisibility() {
+        if (statusBar == null) return;
+        if (!hasUsageAccess()) { statusBar.setVisibility(View.VISIBLE); return; }
+        String foreground = getForegroundPackage();
+        if (foreground == null || foreground.equals(getPackageName())) return;
+        boolean enabled = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("app_enabled_" + foreground, true);
+        statusBar.setVisibility(enabled ? View.VISIBLE : View.GONE);
     }
 
     private int dp(float value) {
@@ -234,8 +283,10 @@ public class GlassStatusService extends Service {
             // Follow Android's light/dark appearance: dark glyphs on light UI, white glyphs on dark UI.
             int nightMode = getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
-            iconColor = (nightMode == Configuration.UI_MODE_NIGHT_YES)
-                ? Color.WHITE : Color.BLACK;
+            KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            boolean locked = keyguard != null && keyguard.isKeyguardLocked();
+            iconColor = locked ? Color.rgb(78, 80, 88)
+                : ((nightMode == Configuration.UI_MODE_NIGHT_YES) ? Color.WHITE : Color.BLACK);
             float baseline = d(20);
             float timeX = d(16);
             beginElement(canvas, "time", timeX, baseline);
@@ -252,7 +303,7 @@ public class GlassStatusService extends Service {
             beginElement(canvas, "signal", signalRight + d(8), iconBase - d(7));
             float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
             float barWidth = 4.1f;
-            float barGap = 1.9f;
+            float barGap = 2.7f;
             int inactiveSignal = (nightMode == Configuration.UI_MODE_NIGHT_YES)
                 ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178);
             for (int i = 0; i < heights.length; i++) {
@@ -320,7 +371,7 @@ public class GlassStatusService extends Service {
                 ? Color.rgb(48, 48, 51) : Color.rgb(176, 176, 181);
             int terminalColor = darkUi
                 ? Color.rgb(76, 76, 80) : Color.rgb(145, 145, 150);
-            int chargeColor = batteryLevel <= 20 ? Color.RED : iconColor;
+            int chargeColor = isCharging ? Color.rgb(40, 220, 125) : (batteryLevel <= 20 ? Color.RED : iconColor);
 
             // One solid rounded body; deliberately no outline or inner border.
             paint.setStyle(Paint.Style.FILL);
@@ -346,13 +397,13 @@ public class GlassStatusService extends Service {
                 canvas.drawPath(charge, paint);
             }
 
-            // At 20% or below, show a tiny red numeric level inside the battery body.
-            if (batteryLevel <= 20) {
+            // Show a larger percentage while charging, or in red at 20% and below.
+            if (isCharging || batteryLevel <= 20) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.RED);
+                paint.setColor(isCharging ? Color.WHITE : Color.RED);
                 paint.setTypeface(android.graphics.Typeface.create(
                     "sans-serif-medium", android.graphics.Typeface.NORMAL));
-                paint.setTextSize(d(6.2f));
+                paint.setTextSize(d(7.5f));
                 paint.setTextAlign(Paint.Align.CENTER);
                 paint.setAlpha(255);
                 canvas.drawText(String.valueOf(batteryLevel),
@@ -371,6 +422,7 @@ public class GlassStatusService extends Service {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(showStatusBar);
+        handler.removeCallbacks(appVisibilityCheck);
         handler.removeCallbacks(appVisibilityCheck);
         stopSignalUpdates();
         if (connectivityManager != null && wifiCallback != null) {

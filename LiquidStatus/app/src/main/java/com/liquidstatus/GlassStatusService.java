@@ -371,50 +371,44 @@ public class GlassStatusService extends Service {
             canvas.drawCircle(wifiCx, wifiCy + d(7.65f), d(1.45f), paint);
             canvas.restore();
 
-            // Static battery glyph matched to the supplied reference: white shell,
-            // black inset channel, white inner reservoir, and a detached D-shaped terminal.
-            float bx = getWidth() - d(40);
-            float by = d(7.0f);
-            float bw = d(23.8f);
-            float bh = d(11.0f);
-            beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
+            // Battery geometry follows Project 1 (2).svg (24x24 viewBox).
+            // Keep the SVG's actual proportions and corner radii; do not approximate it as a capsule.
+            float bx = getWidth() - d(34);
+            float by = (getHeight() - d(24)) / 2f;
+            beginElement(canvas, "battery", bx + d(12), by + d(12));
 
-            int batteryWhite = iconColor;
+            // Outer shell: SVG bounds (2.37, 7.92) to (19.78, 16.08), radius 2.78.
+            paint.setStyle(Paint.Style.FILL_AND_STROKE);
+            paint.setStrokeWidth(d(0.24f));
+            paint.setStrokeJoin(Paint.Join.MITER);
+            paint.setStrokeCap(Paint.Cap.SQUARE);
+            paint.setColor(iconColor);
+            RectF shell = new RectF(
+                bx + d(2.37f), by + d(7.92f),
+                bx + d(19.78f), by + d(16.08f));
+            canvas.drawRoundRect(shell, d(2.78f), d(2.78f), paint);
 
-            // Solid outer shell.
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(batteryWhite);
-            RectF outer = new RectF(bx, by, bx + bw, by + bh);
-            canvas.drawRoundRect(outer, d(5.3f), d(5.3f), paint);
-
-            // Dark channel separating the shell from the inner white reservoir.
-            RectF channel = new RectF(
-                bx + d(1.25f), by + d(1.25f),
-                bx + bw - d(1.25f), by + bh - d(1.25f));
+            // Inner reservoir is black in the supplied full-charge SVG.
+            // Its smaller 1.98 radius and exact inset are preserved.
             paint.setColor(Color.BLACK);
-            canvas.drawRoundRect(channel, d(4.35f), d(4.35f), paint);
-
-            // Plain white inner reservoir. No percentage or charging treatment.
             RectF reservoir = new RectF(
-                bx + d(2.2f), by + d(2.2f),
-                bx + bw - d(2.2f), by + bh - d(2.2f));
-            paint.setColor(batteryWhite);
-            canvas.drawRoundRect(reservoir, d(3.35f), d(3.35f), paint);
+                bx + d(3.44f), by + d(9.00f),
+                bx + d(18.71f), by + d(15.00f));
+            canvas.drawRoundRect(reservoir, d(1.98f), d(1.98f), paint);
 
-            // Detached terminal: straight inner edge, softly curved outer edge.
-            float capGap = d(0.95f);
-            float capLeft = bx + bw + capGap;
-            float capRight = capLeft + d(2.15f);
-            float capTop = by + d(2.75f);
-            float capBottom = by + bh - d(2.75f);
+            // Terminal: separate D-shaped end, copied from the SVG arc geometry.
             Path terminal = new Path();
-            terminal.moveTo(capLeft, capTop);
-            terminal.lineTo(capLeft + d(0.45f), capTop);
-            terminal.quadTo(capRight, capTop, capRight, (capTop + capBottom) / 2f);
-            terminal.quadTo(capRight, capBottom, capLeft + d(0.45f), capBottom);
-            terminal.lineTo(capLeft, capBottom);
+            terminal.moveTo(bx + d(20.00f), by + d(10.83f));
+            terminal.arcTo(
+                new RectF(bx + d(18.97f), by + d(10.83f),
+                    bx + d(21.03f), by + d(13.17f)),
+                -90f, 180f, false);
             terminal.close();
-            paint.setColor(batteryWhite);
+            paint.setColor(iconColor);
+            canvas.drawPath(terminal, paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(d(0.24f));
+            paint.setColor(Color.BLACK);
             canvas.drawPath(terminal, paint);
             canvas.restore();
 

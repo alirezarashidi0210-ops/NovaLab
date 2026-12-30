@@ -290,8 +290,7 @@ public class GlassStatusService extends Service {
                 & Configuration.UI_MODE_NIGHT_MASK;
             KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
             boolean locked = keyguard != null && keyguard.isKeyguardLocked();
-            iconColor = locked ? Color.rgb(78, 80, 88)
-                : ((nightMode == Configuration.UI_MODE_NIGHT_YES) ? Color.WHITE : Color.BLACK);
+            iconColor = locked ? Color.rgb(78, 80, 88) : Color.WHITE;
             float baseline = d(20);
             float timeX = d(16);
             beginElement(canvas, "time", timeX, baseline);
@@ -312,9 +311,11 @@ public class GlassStatusService extends Service {
                 float iconSize = d(11);
                 int left = (int) notificationX;
                 int top = (int) d(9);
+                beginElement(canvas, "notifications", notificationX + iconSize / 2f, top + iconSize / 2f);
                 notificationIcon.setBounds(left, top, left + (int) iconSize, top + (int) iconSize);
                 try { notificationIcon.setTint(iconColor); } catch (Exception ignored) {}
                 notificationIcon.draw(canvas);
+                canvas.restore();
                 notificationX += d(15);
             }
 
@@ -424,7 +425,7 @@ public class GlassStatusService extends Service {
                 paint.setColor(isCharging ? Color.WHITE : Color.RED);
                 paint.setTypeface(android.graphics.Typeface.create(
                     "sans-serif-medium", android.graphics.Typeface.NORMAL));
-                paint.setTextSize(d(7.5f));
+                paint.setTextSize(d(8.0f));
                 paint.setTextAlign(Paint.Align.CENTER);
                 paint.setAlpha(255);
                 canvas.drawText(String.valueOf(batteryLevel),
@@ -443,7 +444,6 @@ public class GlassStatusService extends Service {
 
     @Override public void onDestroy() {
         handler.removeCallbacks(showStatusBar);
-        handler.removeCallbacks(appVisibilityCheck);
         handler.removeCallbacks(appVisibilityCheck);
         stopSignalUpdates();
         if (connectivityManager != null && wifiCallback != null) {

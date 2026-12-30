@@ -290,7 +290,7 @@ public class GlassStatusService extends Service {
                 & Configuration.UI_MODE_NIGHT_MASK;
             KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
             boolean locked = keyguard != null && keyguard.isKeyguardLocked();
-            iconColor = locked ? Color.rgb(78, 80, 88) : Color.WHITE;
+            iconColor = Color.WHITE;
             float baseline = d(20);
             float timeX = d(16);
             beginElement(canvas, "time", timeX, baseline);

@@ -89,6 +89,7 @@ public class GlassStatusService extends Service {
             @Override public void onReceive(Context context, Intent intent) {
                 String action = intent.getAction();
                 if (Intent.ACTION_BATTERY_CHANGED.equals(action)) readBattery(intent);
+                if (ACTION_SETTINGS.equals(action)) updateAppVisibility();
                 if (Intent.ACTION_POWER_CONNECTED.equals(action)) {
                     handler.removeCallbacks(showStatusBar);
                     if (statusBar != null) statusBar.setVisibility(View.GONE);
@@ -304,7 +305,7 @@ public class GlassStatusService extends Service {
             float[] heights = {6.0f, 9.5f, 13.0f, 17.0f};
             float barWidth = 4.1f;
             float barGap = 2.7f;
-            int inactiveSignal = (nightMode == Configuration.UI_MODE_NIGHT_YES)
+            int inactiveSignal = (locked || nightMode == Configuration.UI_MODE_NIGHT_YES)
                 ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178);
             for (int i = 0; i < heights.length; i++) {
                 paint.setColor(i < signalLevel ? iconColor : inactiveSignal);
@@ -319,7 +320,7 @@ public class GlassStatusService extends Service {
 
             // Wi-Fi stays visible: white when connected, muted gray when disconnected.
             int wifiColor = wifiConnected ? iconColor
-                : (nightMode == Configuration.UI_MODE_NIGHT_YES
+                : (locked || nightMode == Configuration.UI_MODE_NIGHT_YES
                     ? Color.rgb(105, 105, 110) : Color.rgb(178, 178, 178));
             float wifiCx = getWidth() - d(49);
             float wifiCy = d(11.5f);
@@ -366,7 +367,7 @@ public class GlassStatusService extends Service {
             float radius = d(3.1f);
             beginElement(canvas, "battery", bx + bw / 2f, by + bh / 2f);
 
-            boolean darkUi = nightMode == Configuration.UI_MODE_NIGHT_YES;
+            boolean darkUi = locked || nightMode == Configuration.UI_MODE_NIGHT_YES;
             int bodyColor = darkUi
                 ? Color.rgb(48, 48, 51) : Color.rgb(176, 176, 181);
             int terminalColor = darkUi

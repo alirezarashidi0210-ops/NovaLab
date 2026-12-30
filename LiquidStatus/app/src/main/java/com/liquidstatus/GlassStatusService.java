@@ -243,7 +243,7 @@ public class GlassStatusService extends Service {
     private class StatusBarView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
-        private int iconColor = locked ? Color.rgb(40, 40, 40) : Color.WHITE;
+        private int iconColor = Color.WHITE;
         private final SimpleDateFormat timeFormat =
             new SimpleDateFormat("h:mm", Locale.US);
 

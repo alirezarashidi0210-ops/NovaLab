@@ -100,6 +100,16 @@ public class MainActivity extends Activity {
         permissionCard.addView(permissionSummary);
         root.addView(permissionCard, params(-1, -2, 0, 8, 0, 18));
 
+        TextView positionTitle = text("جابه‌جایی و اندازه آیکون‌ها", 18, Color.WHITE, true);
+        root.addView(positionTitle, params(-1, -2, 0, 18, 0, 4));
+        TextView positionHint = text("موقعیت افقی و عمودی و اندازه هر آیکون را جداگانه تنظیم کن.", 11, 0xFF9299AD, false);
+        root.addView(positionHint, params(-1, -2, 0, 0, 0, 8));
+        addIconControls("ساعت", "time", -100, 100, -30, 30);
+        addIconControls("اعلان‌ها", "notifications", -100, 100, -30, 30);
+        addIconControls("آنتن", "signal", -100, 100, -30, 30);
+        addIconControls("وای‌فای", "wifi", -100, 100, -30, 30);
+        addIconControls("باتری", "battery", -100, 100, -30, 30);
+
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         heading.setOrientation(LinearLayout.HORIZONTAL);
@@ -130,16 +140,6 @@ public class MainActivity extends Activity {
         LinearLayout note = card(0xFF111421, 0xFF24243A);
         note.addView(foot);
         root.addView(note, params(-1, -2, 0, 0, 0, 0));
-
-        TextView positionTitle = text("جابه‌جایی و اندازه آیکون‌ها", 18, Color.WHITE, true);
-        root.addView(positionTitle, params(-1, -2, 0, 18, 0, 4));
-        TextView positionHint = text("موقعیت افقی و عمودی و اندازه هر آیکون را جداگانه تنظیم کن.", 11, 0xFF9299AD, false);
-        root.addView(positionHint, params(-1, -2, 0, 0, 0, 8));
-        addIconControls("ساعت", "time", -100, 100, -30, 30);
-        addIconControls("اعلان‌ها", "notifications", -100, 100, -30, 30);
-        addIconControls("آنتن", "signal", -100, 100, -30, 30);
-        addIconControls("وای‌فای", "wifi", -100, 100, -30, 30);
-        addIconControls("باتری", "battery", -100, 100, -30, 30);
 
         setContentView(scroll);
         refreshAppList();

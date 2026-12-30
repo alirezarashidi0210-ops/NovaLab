@@ -350,6 +350,8 @@ public class GlassStatusService extends Service {
             KeyguardManager keyguard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
             boolean locked = keyguard != null && keyguard.isKeyguardLocked();
             iconColor = locked ? Color.rgb(40, 40, 40) : Color.WHITE;
+            if (!isCharging && (batteryAnimator == null || !batteryAnimator.isRunning()))
+                animatedFillColor = iconColor;
             float baseline = d(20);
             float timeX = d(16);
             beginElement(canvas, "time", timeX, baseline);
@@ -421,7 +423,7 @@ public class GlassStatusService extends Service {
             float level = Math.max(0f, Math.min(100f, animatedBatteryLevel));
             boolean full = batteryLevel >= 100;
             boolean showPercent = animatedPercentAlpha > 0.01f;
-            int fillColor = (isCharging && !full) ? animatedFillColor : iconColor;
+            int fillColor = animatedFillColor;
 
             drawVector(canvas, R.drawable.status_battery_shell,
                 bx, by, d(24), d(24), iconColor);
